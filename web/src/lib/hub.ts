@@ -21,6 +21,8 @@ export type Lesson = {
     video: Video | null;
     /** the recording on Zoom's own page, for when the player will not play */
     zoomLink?: { url: string; passcode?: string };
+    /** the lesson's notes as a page of their own (the grammar notes), drawn under the player */
+    page?: string;
     /** from the teaching plan: what the week covered and what was set */
     topics?: Topic[];
     homework?: string[];

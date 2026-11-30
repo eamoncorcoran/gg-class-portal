@@ -136,6 +136,24 @@ app.use(helmet({
    servers, and they carry their own inline scripts. They get their own policy,
    scoped to /live/, instead of loosening the portal's. The practice player is
    framed by the course page, so it may be framed by this site and nobody else. */
+/* The grammar notes (web/public/grammar-notes) are drawn under a lesson's player
+   in a frame of this site's own, so they may be framed by this site and nobody
+   else. Their own files only: no inline script, no outside address. */
+app.use('/grammar-notes', (req, res, next) => {
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; '));
+  res.removeHeader('X-Frame-Options');
+  next();
+});
 app.use('/live', (req, res, next) => {
   /* "/live" itself (and "/live/") is the hub's own Live classroom page, not one of these; it keeps
      the hub's policy. Only the files in public/live get Zoom's. */

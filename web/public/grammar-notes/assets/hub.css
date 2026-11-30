@@ -1,0 +1,7 @@
+/* the hub frame: the notes alone, on the page's white, edge to edge */
+html, body { background: #fff; }
+body { overflow: hidden; }
+.hub-notes { max-width: 760px; margin: 0; padding: 0 2px 8px; }
+.hub-notes .lesson { max-width: none; margin: 0; padding: 0; }
+.hub-notes .l-blurb { margin-top: 0; }
+.hub-notes .learn:first-child { margin-top: 0; }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowSquareOut, Check, ChevronDown, Play, PlayCircle } from "@/components/app/ic";
 import { Button as AriaButton } from "react-aria-components";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { DuoButton, DuoProgress } from "@/components/app/duo";
 import { DuoBooks, DuoBubbles } from "@/components/app/duo-icons";
 import { Page, PageHeader } from "@/components/app/page-parts";
@@ -237,6 +237,14 @@ const Player = ({ l }: { l: Lesson }) => {
         if (expires && expires * 1000 < Date.now() + 60_000) refreshHub();
     }, [expires, l.id]);
     const past = l.recordedOn && +new Date(l.recordedOn) < Date.now();
+    if (!v && l.page)
+        return (
+            <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-2xl border-2 border-secondary bg-linear-to-br from-brand-600 to-brand-900 p-6 text-center text-white">
+                <PlayCircle aria-hidden="true" className="size-12 opacity-90" />
+                <p className="text-lg font-bold">Video coming soon</p>
+                <p className="max-w-sm text-sm text-white/80">The video for this lesson is on its way. The notes are below.</p>
+            </div>
+        );
     if (!v)
         return (
             <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-2xl border-2 border-secondary bg-linear-to-br from-brand-600 to-brand-900 p-6 text-center text-white">
@@ -264,6 +272,28 @@ const Player = ({ l }: { l: Lesson }) => {
             </a>
         </div>
     );
+};
+
+/* A lesson's notes as their own page (the grammar notes, web/public/grammar-notes), in a frame that
+   grows with them: the page says how tall it is. A link in the notes to another lesson opens that
+   lesson here, in this course. */
+const NotesFrame = ({ c, l }: { c: Course; l: Lesson }) => {
+    const frame = useRef<HTMLIFrameElement>(null);
+    const [height, setHeight] = useState(900);
+    const navigate = useNavigate();
+    useEffect(() => {
+        const on = (e: MessageEvent) => {
+            if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || e.data?.source !== "gg-grammar-notes") return;
+            if (typeof e.data.height === "number") setHeight(Math.max(200, Math.ceil(e.data.height)));
+            if (typeof e.data.lesson === "string") {
+                const to = lessonsOf(c).find((x) => x.page === `/grammar-notes/${e.data.lesson}.html`);
+                if (to) navigate(`/courses/${c.id}/${to.id}`);
+            }
+        };
+        window.addEventListener("message", on);
+        return () => window.removeEventListener("message", on);
+    }, [c, navigate]);
+    return <iframe ref={frame} key={l.page} title={`Notes: ${l.title}`} src={l.page} style={{ height }} className="block w-full border-0 bg-white" />;
 };
 
 /* The recording on Zoom's own page, under the player of every lesson that came from a Zoom class:
@@ -309,7 +339,7 @@ const Contents = ({ c, current }: { c: Course; current: string }) => {
                                     <Link to={`/courses/${c.id}/${l.id}`} aria-current={on ? "page" : undefined} className={cx("flex items-center gap-3 border-l-4 px-4 py-2.5 text-sm outline-focus-ring transition duration-100 ease-linear focus-visible:-outline-offset-2 focus-visible:outline-2", on ? "border-brand bg-brand-primary" : "border-transparent hover:bg-primary_hover")}>
                                         <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold", ok ? "bg-brand-solid text-white" : "bg-secondary text-tertiary")}>{ok ? <Check className="size-3.5" aria-hidden="true" /> : (l.week ?? ls.indexOf(l) + 1)}</span>
                                         <span className={cx("min-w-0 flex-1 truncate font-semibold", on ? "text-brand-secondary" : "text-secondary")}>{l.title}</span>
-                                        <span className="shrink-0 text-xs text-quaternary">{l.video ? fmtDur(l.durationSeconds) : c.onDemand ? "read" : l.recordedOn && +new Date(l.recordedOn) < Date.now() ? "no video" : "soon"}</span>
+                                        <span className="shrink-0 text-xs text-quaternary">{l.video ? fmtDur(l.durationSeconds) : l.page ? "soon" : c.onDemand ? "read" : l.recordedOn && +new Date(l.recordedOn) < Date.now() ? "no video" : "soon"}</span>
                                     </Link>
                                 </li>
                             );
@@ -351,7 +381,7 @@ export const CoursePage = () => {
     const next = ls[i + 1];
     const done = !!p[l.id]?.done;
     // A lesson of an on-demand course with no video is a page to read: its notes are the lesson.
-    const reading = !l.video && c.onDemand;
+    const reading = !l.video && c.onDemand && !l.page;
     return (
         <Page wide>
             <div className="mb-6">
@@ -369,7 +399,7 @@ export const CoursePage = () => {
                             <h1 className="mt-1 text-display-xs font-bold tracking-tight text-primary">{l.title}</h1>
                             <p className="mt-1.5 text-sm text-tertiary">
                                 {l.name && !/^(Ceacht|Week|Lesson|Seachtain)\s*\d+$/i.test(l.name.trim()) ? `${l.name} · ` : ""}
-                                {l.video ? fmtDur(l.durationSeconds) : reading ? "Read" : "No recording yet"}
+                                {l.video ? fmtDur(l.durationSeconds) : l.page ? "Video coming soon" : reading ? "Read" : "No recording yet"}
                             </p>
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2">
@@ -393,6 +423,12 @@ export const CoursePage = () => {
                         <section className={cx(reading ? "mt-6 rounded-2xl border-2 border-secondary bg-primary p-5 md:p-7" : "mt-8")}>
                             {!reading && <h2 className="mb-2 duo-label text-quaternary">Notes</h2>}
                             <Notes text={l.notes} />
+                        </section>
+                    )}
+                    {l.page && (
+                        <section className="mt-8">
+                            <h2 className="mb-2 duo-label text-quaternary">Notes</h2>
+                            <NotesFrame key={l.id} c={c} l={l} />
                         </section>
                     )}
                     {l.video?.type === "practice" && (

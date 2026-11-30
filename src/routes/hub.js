@@ -115,14 +115,14 @@ async function buildExport({ signedIn, viewer = { admin: true, classIds: [], cou
   const [allCourses, modules, lessons, live, importing] = await Promise.all([
     rows(`SELECT c.id, c.title, c.description, c.cover_url, c.position, c.open_to_all,
                  COALESCE(array_agg(cc.class_id) FILTER (WHERE cc.class_id IS NOT NULL), '{}') AS class_ids,
-                 COALESCE(bool_or(k.course_type = ANY($1)), false) AS on_demand
+                 (c.self_paced OR COALESCE(bool_or(k.course_type = ANY($1)), false)) AS on_demand
           FROM courses c
           LEFT JOIN course_classes cc ON cc.course_id=c.id
           LEFT JOIN classes k ON k.id=cc.class_id
           WHERE c.published GROUP BY c.id ORDER BY c.position, c.id`, [ON_DEMAND_TYPES]),
     rows('SELECT id, course_id, title, position FROM course_modules ORDER BY course_id, position, id'),
     rows(`SELECT id, module_id, title, notes, video_provider, video_ref, video_passcode, duration_seconds,
-                 zoom_link, zoom_link_passcode, recorded_on::text AS recorded_on, position
+                 zoom_link, zoom_link_passcode, recorded_on::text AS recorded_on, position, notes_page
           FROM course_lessons WHERE published ORDER BY module_id, position, id`),
     rows('SELECT id, title, course, course_id, video_id, phrases FROM live_lessons ORDER BY title'),
     // A lesson whose video is still on its way into the library is not shown yet.
@@ -134,7 +134,8 @@ async function buildExport({ signedIn, viewer = { admin: true, classIds: [], cou
   const courses = allCourses.filter((c) => viewer.admin
     || (c.open_to_all && !viewer.coursesOnly)
     || (c.class_ids || []).some((id) => mine.has(id)));
-  const shown = (l, course) => !waiting.has(l.id) && (l.video_provider || (course.on_demand && String(l.notes || '').trim()));
+  /* A lesson with a notes page is shown with or without its video: "Video coming soon" until it has one. */
+  const shown = (l, course) => !waiting.has(l.id) && (l.video_provider || l.notes_page || (course.on_demand && String(l.notes || '').trim()));
 
   const courseOut = courses
     .map((course) => ({
@@ -157,6 +158,8 @@ async function buildExport({ signedIn, viewer = { admin: true, classIds: [], cou
               recordedOn: l.recorded_on,
               durationSeconds: l.duration_seconds || 0,
               video: videoOf(l, liveById, { signedIn }),
+              // the lesson's notes as their own page (web/public/grammar-notes), drawn under the player
+              page: l.notes_page ? `/grammar-notes/${l.notes_page}.html` : undefined,
               // The recording's page on Zoom, under the player, for when the player will not play.
               zoomLink: signedIn && l.zoom_link ? { url: l.zoom_link, passcode: l.zoom_link_passcode || undefined } : undefined,
             })),

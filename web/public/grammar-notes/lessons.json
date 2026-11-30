@@ -1,0 +1,378 @@
+[
+ {
+  "slug": "sentence-structure",
+  "en": "Sentence Structure",
+  "ga": "Struchtúr na hAbairte",
+  "group": "basics",
+  "group_en": "The Basics",
+  "group_ga": "Na Bunghnéithe"
+ },
+ {
+  "slug": "two-types-of-verbs",
+  "en": "The Two Types of Verbs",
+  "ga": "Na Briathra: An Dá Chineál",
+  "group": "verbs",
+  "group_en": "Introduction to Verbs",
+  "group_ga": "Réamhrá ar na Briathra"
+ },
+ {
+  "slug": "irregular-verbs-introduction",
+  "en": "Irregular Verbs",
+  "ga": "Na Briathra Neamhrialta",
+  "group": "verbs",
+  "group_en": "Introduction to Verbs",
+  "group_ga": "Réamhrá ar na Briathra"
+ },
+ {
+  "slug": "regular-verbs-introduction",
+  "en": "Regular Verbs",
+  "ga": "Na Briathra Rialta",
+  "group": "verbs",
+  "group_en": "Introduction to Verbs",
+  "group_ga": "Réamhrá ar na Briathra"
+ },
+ {
+  "slug": "verbs-broad-and-slender",
+  "en": "Broad and Slender",
+  "ga": "Leathan agus Caol",
+  "group": "verbs",
+  "group_en": "Introduction to Verbs",
+  "group_ga": "Réamhrá ar na Briathra"
+ },
+ {
+  "slug": "chead-and-dara-reimniu",
+  "en": "The Two Branches",
+  "ga": "An Chéad Réimniú agus an Dara Réimniú",
+  "group": "verbs",
+  "group_en": "Introduction to Verbs",
+  "group_ga": "Réamhrá ar na Briathra"
+ },
+ {
+  "slug": "past-tense-irregular-verbs",
+  "en": "Past Tense: Irregular Verbs",
+  "ga": "An Aimsir Chaite: Briathra Neamhrialta",
+  "group": "past",
+  "group_en": "The Past Tense",
+  "group_ga": "An Aimsir Chaite"
+ },
+ {
+  "slug": "past-tense-regular-verbs",
+  "en": "Past Tense: Regular Verbs",
+  "ga": "An Aimsir Chaite: Briathra Rialta",
+  "group": "past",
+  "group_en": "The Past Tense",
+  "group_ga": "An Aimsir Chaite"
+ },
+ {
+  "slug": "past-tense-exceptions",
+  "en": "Past Tense: Exceptions",
+  "ga": "An Aimsir Chaite: Eisceachtaí",
+  "group": "past",
+  "group_en": "The Past Tense",
+  "group_ga": "An Aimsir Chaite"
+ },
+ {
+  "slug": "past-tense-questions-and-negatives",
+  "en": "Past Tense: Question and Negative Form",
+  "ga": "An Aimsir Chaite: An Fhoirm Cheisteach agus an Fhoirm Dhiúltach",
+  "group": "past",
+  "group_en": "The Past Tense",
+  "group_ga": "An Aimsir Chaite"
+ },
+ {
+  "slug": "past-tense-saorbhriathar",
+  "en": "Past Tense: The Free Verb",
+  "ga": "An Aimsir Chaite: An Saorbhriathar",
+  "group": "past",
+  "group_en": "The Past Tense",
+  "group_ga": "An Aimsir Chaite"
+ },
+ {
+  "slug": "verbal-noun",
+  "en": "The Verbal Noun",
+  "ga": "An tAinm Briathartha",
+  "group": "words",
+  "group_en": "Verbal Nouns and Adjectives",
+  "group_ga": "An tAinm Briathartha agus na hAidiachtaí"
+ },
+ {
+  "slug": "plurals",
+  "en": "Plurals",
+  "ga": "An tIolra",
+  "group": "words",
+  "group_en": "Verbal Nouns and Adjectives",
+  "group_ga": "An tAinm Briathartha agus na hAidiachtaí"
+ },
+ {
+  "slug": "the-article",
+  "en": "The Article: An and Na",
+  "ga": "An tAlt: An agus Na",
+  "group": "words",
+  "group_en": "Verbal Nouns and Adjectives",
+  "group_ga": "An tAinm Briathartha agus na hAidiachtaí"
+ },
+ {
+  "slug": "adjectives",
+  "en": "Adjectives",
+  "ga": "Na hAidiachtaí",
+  "group": "words",
+  "group_en": "Verbal Nouns and Adjectives",
+  "group_ga": "An tAinm Briathartha agus na hAidiachtaí"
+ },
+ {
+  "slug": "present-tense-irregular-verbs",
+  "en": "Present Tense: Irregular Verbs",
+  "ga": "An Aimsir Láithreach: Briathra Neamhrialta",
+  "group": "present",
+  "group_en": "The Present Tense",
+  "group_ga": "An Aimsir Láithreach"
+ },
+ {
+  "slug": "present-tense-regular-verbs",
+  "en": "Present Tense: Regular Verbs",
+  "ga": "An Aimsir Láithreach: Briathra Rialta",
+  "group": "present",
+  "group_en": "The Present Tense",
+  "group_ga": "An Aimsir Láithreach"
+ },
+ {
+  "slug": "present-tense-exceptions",
+  "en": "Present Tense: Exceptions",
+  "ga": "An Aimsir Láithreach: Eisceachtaí",
+  "group": "present",
+  "group_en": "The Present Tense",
+  "group_ga": "An Aimsir Láithreach"
+ },
+ {
+  "slug": "present-tense-questions-and-negatives",
+  "en": "Present Tense: Question and Negative Form",
+  "ga": "An Aimsir Láithreach: An Fhoirm Cheisteach agus an Fhoirm Dhiúltach",
+  "group": "present",
+  "group_en": "The Present Tense",
+  "group_ga": "An Aimsir Láithreach"
+ },
+ {
+  "slug": "present-tense-saorbhriathar",
+  "en": "Present Tense: The Free Verb",
+  "ga": "An Aimsir Láithreach: An Saorbhriathar",
+  "group": "present",
+  "group_en": "The Present Tense",
+  "group_ga": "An Aimsir Láithreach"
+ },
+ {
+  "slug": "future-tense-irregular-verbs",
+  "en": "Future Tense: Irregular Verbs",
+  "ga": "An Aimsir Fháistineach: Briathra Neamhrialta",
+  "group": "future",
+  "group_en": "The Future Tense",
+  "group_ga": "An Aimsir Fháistineach"
+ },
+ {
+  "slug": "future-tense-regular-verbs",
+  "en": "Future Tense: Regular Verbs",
+  "ga": "An Aimsir Fháistineach: Briathra Rialta",
+  "group": "future",
+  "group_en": "The Future Tense",
+  "group_ga": "An Aimsir Fháistineach"
+ },
+ {
+  "slug": "future-tense-exceptions",
+  "en": "Future Tense: Exceptions",
+  "ga": "An Aimsir Fháistineach: Eisceachtaí",
+  "group": "future",
+  "group_en": "The Future Tense",
+  "group_ga": "An Aimsir Fháistineach"
+ },
+ {
+  "slug": "future-tense-questions-and-negatives",
+  "en": "Future Tense: Question and Negative Form",
+  "ga": "An Aimsir Fháistineach: An Fhoirm Cheisteach agus an Fhoirm Dhiúltach",
+  "group": "future",
+  "group_en": "The Future Tense",
+  "group_ga": "An Aimsir Fháistineach"
+ },
+ {
+  "slug": "future-tense-saorbhriathar",
+  "en": "Future Tense: The Free Verb",
+  "ga": "An Aimsir Fháistineach: An Saorbhriathar",
+  "group": "future",
+  "group_en": "The Future Tense",
+  "group_ga": "An Aimsir Fháistineach"
+ },
+ {
+  "slug": "conditional-regular-verbs",
+  "en": "Modh Coinníollach: Regular Verbs",
+  "ga": "An Modh Coinníollach: Briathra Rialta",
+  "group": "conditional",
+  "group_en": "The Conditional Mood",
+  "group_ga": "An Modh Coinníollach"
+ },
+ {
+  "slug": "conditional-exceptions",
+  "en": "Modh Coinníollach: Exceptions",
+  "ga": "An Modh Coinníollach: Eisceachtaí",
+  "group": "conditional",
+  "group_en": "The Conditional Mood",
+  "group_ga": "An Modh Coinníollach"
+ },
+ {
+  "slug": "conditional-irregular-verbs",
+  "en": "Modh Coinníollach: Irregular Verbs",
+  "ga": "An Modh Coinníollach: Briathra Neamhrialta",
+  "group": "conditional",
+  "group_en": "The Conditional Mood",
+  "group_ga": "An Modh Coinníollach"
+ },
+ {
+  "slug": "conditional-questions-and-negatives",
+  "en": "Modh Coinníollach: Question and Negative Form",
+  "ga": "An Modh Coinníollach: An Fhoirm Cheisteach agus an Fhoirm Dhiúltach",
+  "group": "conditional",
+  "group_en": "The Conditional Mood",
+  "group_ga": "An Modh Coinníollach"
+ },
+ {
+  "slug": "conditional-saorbhriathar",
+  "en": "Modh Coinníollach: The Free Verb",
+  "ga": "An Modh Coinníollach: An Saorbhriathar",
+  "group": "conditional",
+  "group_en": "The Conditional Mood",
+  "group_ga": "An Modh Coinníollach"
+ },
+ {
+  "slug": "irregular-verbs-every-tense",
+  "en": "Irregular Verbs",
+  "ga": "Briathra Neamhrialta",
+  "group": "irregulars",
+  "group_en": "The Irregular Verbs",
+  "group_ga": "Na Briathra Neamhrialta"
+ },
+ {
+  "slug": "verb-tables-irregular-verbs",
+  "en": "Verb Tables: Irregular Verbs",
+  "ga": "Táblaí Briathra: Briathra Neamhrialta",
+  "group": "verbtables",
+  "group_en": "Verb Tables",
+  "group_ga": "Táblaí Briathra"
+ },
+ {
+  "slug": "verb-tables-regular-verbs",
+  "en": "Verb Tables: Regular Verbs",
+  "ga": "Táblaí Briathra: Briathra Rialta",
+  "group": "verbtables",
+  "group_en": "Verb Tables",
+  "group_ga": "Táblaí Briathra"
+ },
+ {
+  "slug": "numbers-introduction",
+  "en": "Introduction to Numbers: Types of Numbers",
+  "ga": "Na hUimhreacha: Na Cineálacha",
+  "group": "numbers",
+  "group_en": "Numbers",
+  "group_ga": "Na hUimhreacha"
+ },
+ {
+  "slug": "cardinal-numbers",
+  "en": "Cardinal Numbers",
+  "ga": "Na Bunuimhreacha",
+  "group": "numbers",
+  "group_en": "Numbers",
+  "group_ga": "Na hUimhreacha"
+ },
+ {
+  "slug": "ordinal-numbers",
+  "en": "Ordinal Numbers",
+  "ga": "Na hOrduimhreacha",
+  "group": "numbers",
+  "group_en": "Numbers",
+  "group_ga": "Na hUimhreacha"
+ },
+ {
+  "slug": "personal-numbers",
+  "en": "Personal Numbers",
+  "ga": "Na hUimhreacha Pearsanta",
+  "group": "numbers",
+  "group_en": "Numbers",
+  "group_ga": "Na hUimhreacha"
+ },
+ {
+  "slug": "simple-prepositions",
+  "en": "Simple Prepositions",
+  "ga": "Na Réamhfhocail Shimplí",
+  "group": "core",
+  "group_en": "Prepositions, the Copula and Possession",
+  "group_ga": "Réamhfhocail, an Chopail agus Seilbh"
+ },
+ {
+  "slug": "the-verb-to-be",
+  "en": "The Verb To Be: Bí",
+  "ga": "An Briathar Bí",
+  "group": "core",
+  "group_en": "Prepositions, the Copula and Possession",
+  "group_ga": "Réamhfhocail, an Chopail agus Seilbh"
+ },
+ {
+  "slug": "the-copula-is",
+  "en": "The Copula: Is",
+  "ga": "An Chopail: Is",
+  "group": "core",
+  "group_en": "Prepositions, the Copula and Possession",
+  "group_ga": "Réamhfhocail, an Chopail agus Seilbh"
+ },
+ {
+  "slug": "possession",
+  "en": "Possession",
+  "ga": "Seilbh",
+  "group": "core",
+  "group_en": "Prepositions, the Copula and Possession",
+  "group_ga": "Réamhfhocail, an Chopail agus Seilbh"
+ },
+ {
+  "slug": "seimhiu",
+  "en": "Séimhiú: Explained, with All the Rules",
+  "ga": "An Séimhiú",
+  "group": "mutations",
+  "group_en": "Initial Mutations",
+  "group_ga": "Na hAthruithe Tosaigh"
+ },
+ {
+  "slug": "uru",
+  "en": "Urú: Explained, with All the Rules",
+  "ga": "An tUrú",
+  "group": "mutations",
+  "group_en": "Initial Mutations",
+  "group_ga": "Na hAthruithe Tosaigh"
+ },
+ {
+  "slug": "comparing-adjectives",
+  "en": "Comparing Adjectives",
+  "ga": "Céimeanna Comparáide na hAidiachta",
+  "group": "advanced",
+  "group_en": "Advanced Grammar",
+  "group_ga": "Ardghramadach"
+ },
+ {
+  "slug": "indirect-speech",
+  "en": "Indirect Speech",
+  "ga": "An Chaint Indíreach",
+  "group": "advanced",
+  "group_en": "Advanced Grammar",
+  "group_ga": "Ardghramadach"
+ },
+ {
+  "slug": "genitive-case",
+  "en": "The Genitive Case",
+  "ga": "An Tuiseal Ginideach",
+  "group": "advanced",
+  "group_en": "Advanced Grammar",
+  "group_ga": "Ardghramadach"
+ },
+ {
+  "slug": "vocative-case",
+  "en": "The Vocative Case",
+  "ga": "An Tuiseal Gairmeach",
+  "group": "advanced",
+  "group_en": "Advanced Grammar",
+  "group_ga": "Ardghramadach"
+ }
+]
