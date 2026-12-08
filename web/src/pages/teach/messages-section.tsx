@@ -8,7 +8,7 @@ import { SectionHead } from "@/components/app/console";
 import { DuoButton } from "@/components/app/duo";
 import { DuoDialog, DuoInput } from "@/components/app/duo-dialog";
 import { Avatar } from "@/components/app/hub-parts";
-import { ArrowLeft, Mail01, Plus } from "@/components/app/ic";
+import { ArrowLeft, Mail01, Plus, VideoCamera } from "@/components/app/ic";
 import { Segmented } from "@/components/app/segmented";
 import { DuoSelect } from "@/components/app/duo-select";
 import { COURSE_TYPES } from "@/lib/portal";
@@ -64,6 +64,19 @@ const Open = ({ studentId, onChanged }: { studentId: string; onChanged: () => vo
             setMarking(false);
         }
     };
+    /* In or out of the Video Students: the students being filmed for the video series. A mark of
+       your own, like unread; the student sees nothing of it. */
+    const toggleVideo = async () => {
+        const on = !data?.student.videoStudent;
+        try {
+            await api(`/api/admin/messages/${studentId}/video-student`, { method: "POST", json: { on } });
+            setData((d) => (d ? { ...d, student: { ...d.student, videoStudent: on } } : d));
+            onChanged();
+            toast(on ? "Added to Video Students" : "Taken out of Video Students");
+        } catch (e) {
+            toast((e as Error).message);
+        }
+    };
     if (error && !data) return <p className="p-6 text-md text-tertiary">{error}</p>;
     if (!data) return <p className="p-6 text-sm text-quaternary">Loading…</p>;
     const s = data.student;
@@ -80,6 +93,9 @@ const Open = ({ studentId, onChanged }: { studentId: string; onChanged: () => vo
                         {s.className || "No class"} · {s.email}
                     </p>
                 </div>
+                <DuoButton size="xs" color={s.videoStudent ? "primary" : "secondary"} iconLeading={VideoCamera} onPress={toggleVideo} className="shrink-0" aria-pressed={Boolean(s.videoStudent)}>
+                    {s.videoStudent ? "Video student" : "Add to Video Students"}
+                </DuoButton>
                 {data.messages.length > 0 && (
                     <DuoButton size="xs" color="secondary" iconLeading={Mail01} isDisabled={marking} onPress={markUnread} className="shrink-0">
                         Mark as unread
@@ -164,14 +180,16 @@ export const MessagesSection = () => {
     const online = useOnline();
     const kept = usePendingCount();
 
-    /* All, or only what is waiting (a new message, or one you marked unread), or only what is dealt with. */
-    const [show, setShow] = useState<"all" | "unread" | "read">("all");
+    /* All, or only what is waiting (a new message, or one you marked unread), or only what is dealt
+       with, or only the Video Students (the students being filmed for the video series). */
+    const [show, setShow] = useState<"all" | "unread" | "read" | "video">("all");
     const waiting = (c: Inbox["conversations"][number]) => c.unread > 0 || Boolean(c.markedUnread);
     // And by course type: Irish for Primary Teaching or Hibernia, by the class each student is in.
     const [courseType, setCourseType] = useState("all");
     const everything = (inbox?.conversations || []).filter((c) => courseType === "all" || (c.courseType || "irish_for_primary") === courseType);
-    const list = show === "all" ? everything : everything.filter((c) => (show === "unread" ? waiting(c) : !waiting(c)));
+    const list = show === "all" ? everything : show === "video" ? everything.filter((c) => c.videoStudent) : everything.filter((c) => (show === "unread" ? waiting(c) : !waiting(c)));
     const waitingCount = everything.filter(waiting).length;
+    const videoCount = everything.filter((c) => c.videoStudent).length;
     return (
         <>
             <SectionHead
@@ -213,6 +231,7 @@ export const MessagesSection = () => {
                                     { id: "all", label: "All" },
                                     { id: "unread", label: waitingCount ? `Unread (${waitingCount})` : "Unread" },
                                     { id: "read", label: "Read" },
+                                    { id: "video", label: videoCount ? `Video Students (${videoCount})` : "Video Students" },
                                 ]}
                             />
                         </div>
@@ -224,7 +243,7 @@ export const MessagesSection = () => {
                     ) : everything.length === 0 ? (
                         <p className="p-5 text-md text-tertiary">No conversations with students on this course yet.</p>
                     ) : list.length === 0 ? (
-                        <p className="p-5 text-md text-tertiary">{show === "unread" ? "Nothing unread. You are up to date." : "Nothing here yet."}</p>
+                        <p className="p-5 text-md text-tertiary">{show === "unread" ? "Nothing unread. You are up to date." : show === "video" ? "No Video Students yet. Open a conversation and press Add to Video Students." : "Nothing here yet."}</p>
                     ) : (
                         <ul>
                             {list.map((c) => (
@@ -237,7 +256,10 @@ export const MessagesSection = () => {
                                         <Avatar who={{ name: c.name, role: "student", avatar: c.avatar }} size="md" />
                                         <span className="min-w-0 flex-1">
                                             <span className="flex items-baseline justify-between gap-2">
-                                                <span className={cx("truncate text-sm text-primary", waiting(c) ? "font-black" : "font-bold")}>{c.name}</span>
+                                                <span className={cx("flex min-w-0 items-center gap-1.5 text-sm text-primary", waiting(c) ? "font-black" : "font-bold")}>
+                                                    <span className="truncate">{c.name}</span>
+                                                    {c.videoStudent && <VideoCamera aria-label="Video student" className="size-3.5 shrink-0 text-fg-brand-primary" />}
+                                                </span>
                                                 <span className="shrink-0 text-xs font-semibold text-quaternary">{whenLabel(c.lastAt)}</span>
                                             </span>
                                             <span className="flex items-center gap-2">

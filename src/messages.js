@@ -142,7 +142,7 @@ export async function studentSends(student, body, files = []) {
 /** Everybody who has a conversation, newest first, and every student who could be written to. */
 export async function teacherInbox() {
   const conversations = await query(
-    `SELECT u.id, u.name, u.email, u.avatar_path, u.active,
+    `SELECT u.id, u.name, u.email, u.avatar_path, u.active, u.video_student,
             last.body last_body, last.created_at last_at, last.from_teacher last_from_teacher,
             (SELECT count(*)::int FROM private_messages x WHERE x.student_id=u.id AND x.from_teacher=false AND x.read_at IS NULL) unread,
             EXISTS (SELECT 1 FROM private_message_marks k WHERE k.student_id=u.id) marked_unread,
@@ -175,6 +175,8 @@ export async function teacherInbox() {
       lastBody: String(row.last_body).slice(0, 200), lastAt: row.last_at, lastFromTeacher: row.last_from_teacher, unread: row.unread,
       // The teacher's own "come back to this". Never sent to a student, and no part of what a student sees.
       markedUnread: row.marked_unread,
+      // One of the students being filmed for the video series. Teacher-only, like the mark above.
+      videoStudent: Boolean(row.video_student),
     })),
     students: students.rows.map((row) => ({ id: row.id, name: row.name, className: row.class_name || null, courseType: row.course_type || null })),
   };
@@ -222,7 +224,7 @@ const clearMark = (studentId, { settled = false } = {}) => query(
 /** One student's conversation, from the teacher's side. Opening it marks the student's messages read. */
 export async function teacherThread(studentId, { markRead = true } = {}) {
   const student = await one(
-    `SELECT u.id, u.name, u.email, u.avatar_path, u.active, u.role,
+    `SELECT u.id, u.name, u.email, u.avatar_path, u.active, u.role, u.video_student,
             (SELECT c.programme_name FROM classes c JOIN class_students cs ON cs.class_id=c.id
               WHERE cs.student_id=u.id AND cs.active=true ORDER BY cs.enrolled_at DESC LIMIT 1) class_name
      FROM users u WHERE u.id=$1`,
@@ -235,9 +237,16 @@ export async function teacherThread(studentId, { markRead = true } = {}) {
   }
   const rows = await query(THREAD_SQL, [studentId]);
   return {
-    student: { id: student.id, name: student.name, email: student.email, avatar: student.avatar_path ? `/api/media/avatar/${student.id}` : undefined, className: student.class_name || null, active: student.active },
+    student: { id: student.id, name: student.name, email: student.email, avatar: student.avatar_path ? `/api/media/avatar/${student.id}` : undefined, className: student.class_name || null, active: student.active, videoStudent: Boolean(student.video_student) },
     messages: rows.rows.map(shape),
   };
+}
+
+/** Put a student among the Video Students, or take them out. Nothing a student can see changes. */
+export async function setVideoStudent(studentId, on) {
+  const row = await one(`UPDATE users SET video_student=$2 WHERE id=$1 AND role='student' RETURNING video_student`, [studentId, Boolean(on)]);
+  if (!row) throw Object.assign(new Error('There is no such student.'), { status: 404 });
+  return { videoStudent: row.video_student };
 }
 
 export async function teacherSends(teacher, studentId, body, files = [], { burst = true } = {}) {

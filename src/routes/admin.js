@@ -36,7 +36,7 @@ import { AUDIO_UPLOAD_MB, DIALECTS, DIALECT_KEYS, SYNTHESISABLE, audioDir, hashT
 import { parseVideoSource, detectVideoProvider, PROVIDER_LABELS, VIDEO_PROVIDERS } from '../lessonvideo.js';
 import { availableRecordings, importRecording, importWatched, importConfigured } from '../zoomimport.js';
 import { moveCandidates, startMoves } from '../lessonmoves.js';
-import { MESSAGE_MAX, teacherInbox, teacherUnread, teacherThread, teacherSends, mayReadAsTeacher, markConversationUnread, scheduleClassMessage, scheduledMessages, cancelScheduled } from '../messages.js';
+import { MESSAGE_MAX, teacherInbox, teacherUnread, teacherThread, teacherSends, mayReadAsTeacher, markConversationUnread, scheduleClassMessage, scheduledMessages, cancelScheduled, setVideoStudent } from '../messages.js';
 import { receiveMessageFiles, checkMessageFiles } from '../messagefiles.js';
 import { zoomConfigured } from '../zoom.js';
 import { zoomClasses, attendanceOverview, syncAttendance, syncClassAttendance, rememberIdentity, rematchSittings } from '../zoomattendance.js';
@@ -4053,6 +4053,16 @@ router.post('/messages/:studentId/unread', asyncRoute(async (req, res) => {
   const id = z.string().uuid().safeParse(req.params.studentId);
   if (!id.success) return res.status(404).json({ error: 'There is no such student.' });
   res.json(await markConversationUnread(id.data, req.user.id));
+}));
+
+/* "Video Students": the students being filmed for the video series, so their
+   conversations can be shown on their own. Teacher-only. */
+router.post('/messages/:studentId/video-student', asyncRoute(async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.studentId);
+  if (!id.success) return res.status(404).json({ error: 'There is no such student.' });
+  const parsed = z.object({ on: z.boolean() }).safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Say whether they are in or out.' });
+  res.json(await setVideoStudent(id.data, parsed.data.on));
 }));
 
 /* The teacher may send words, files of more kinds than a student may, and a
