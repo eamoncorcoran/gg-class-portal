@@ -270,7 +270,8 @@ export const HomeworkForm = ({ assignment: row, tz, onClose, onSubmitted }: { as
                 const d = await api<{ assignment: AssignmentDetail; submission: Homework | null }>(`/api/student/assignments/${row.id}`);
                 if (gone) return;
                 const dialects = normaliseDialects(d.assignment.dialects).map((e) => e.key);
-                const saved = Array.isArray(d.submission?.answers) ? d.submission.answers : [];
+                /* Changes typed after a hand-in and left unfinished come back first; otherwise the answers as they stand. */
+                const saved = Array.isArray(d.submission?.edited_answers) ? d.submission.edited_answers : Array.isArray(d.submission?.answers) ? d.submission.answers : [];
                 const ans = d.assignment.questions.map((_, i) => String(saved[i] ?? ""));
                 const start = Math.min(Math.max(0, d.submission?.current_question || 0), Math.max(0, ans.length - 1));
                 setStep(start);
@@ -304,6 +305,23 @@ export const HomeworkForm = ({ assignment: row, tz, onClose, onSubmitted }: { as
         );
     const { assignment } = data;
     if (!assignment.open) return <ClosedAssignmentNotice assignment={assignment} submission={data.submission} tz={tz} onClose={onClose} />;
+    /* Handed in already: the same form, handing it in again at the end. Once the teacher has
+       started on it there is nothing to change, and the tracker that opened this may not know yet. */
+    const editing = data.submission?.status === "submitted";
+    if (data.submission && data.submission.status !== "draft" && !data.submission.editable)
+        return (
+            <DuoDialog open onClose={onClose} title={assignment.title} className="max-w-3xl">
+                <div className="rounded-2xl border-2 border-brand bg-brand-primary px-4 py-3.5">
+                    <p className="text-md font-bold text-brand-secondary">Your teacher has started correcting this.</p>
+                    <p className="mt-1 text-sm leading-6 text-secondary">So it can no longer be changed. The corrections and feedback will appear in your weekly tracker when they are done.</p>
+                </div>
+                <div className="mt-6 flex justify-end">
+                    <DuoButton size="sm" onPress={onClose}>
+                        Close
+                    </DuoButton>
+                </div>
+            </DuoDialog>
+        );
 
     const questions = assignment.questions;
     const hasIntro = homeworkHasIntro(assignment);
@@ -418,6 +436,11 @@ export const HomeworkForm = ({ assignment: row, tz, onClose, onSubmitted }: { as
     return (
         <Shell title={assignment.title} sub={due} onClose={onClose} progress={((step + 1) / questions.length) * 100}>
             <div className="min-h-[300px]">
+                {editing && (
+                    <p role="status" className="mb-4 rounded-2xl border-2 border-warning-200 bg-warning-primary px-4 py-3 text-sm font-semibold text-warning-primary">
+                        You handed this in{data.submission?.submitted_at ? ` on ${fmtDate(data.submission.submitted_at, { time: true }, tz)}` : ""}. Change what you like, then press Hand in Again on the last question. Your teacher sees the new answers once you do.
+                    </p>
+                )}
                 {assignment.kind === "listening" && <ListeningPanel assignment={assignment} available={available} listen={listen} onChange={(p) => setListen((l) => ({ ...l, ...p }))} />}
                 {step === 0 && !hasIntro && <LoomEmbed url={assignment.loom_url} />}
                 {step === 0 && !hasIntro && <ResourceChips resources={assignment.resources || []} className="mb-4" />}
@@ -456,7 +479,7 @@ export const HomeworkForm = ({ assignment: row, tz, onClose, onSubmitted }: { as
                             Previous
                         </DuoButton>
                         <DuoButton size="sm" onPress={next} isDisabled={sending}>
-                            {sending ? "Sending…" : last ? "Submit Homework" : "Save and Continue"}
+                            {sending ? "Sending…" : last ? (editing ? "Hand in Again" : "Submit Homework") : "Save and Continue"}
                         </DuoButton>
                     </>
                 }

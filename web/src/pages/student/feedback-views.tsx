@@ -152,11 +152,24 @@ export const SubmittedCheckinDialog = ({ checkin, week, onClose }: { checkin: Ch
     </DuoDialog>
 );
 
-export const SubmittedHomeworkDialog = ({ assignment, submission, onClose }: { assignment: Assignment; submission: Homework; onClose: () => void }) => (
+/** Submitted and waiting on the teacher. With `onEdit`, the answers can still be changed: the
+    teacher has not started on them and the deadline has not closed the assignment. */
+export const SubmittedHomeworkDialog = ({ assignment, submission, onClose, onEdit }: { assignment: Assignment; submission: Homework; onClose: () => void; onEdit?: () => void }) => (
     <DuoDialog open onClose={onClose} title="Your homework" sub={assignment.title} className="max-w-3xl">
-        <SuccessBanner>Submitted. Your teacher will return corrections and feedback here.</SuccessBanner>
+        <SuccessBanner>{onEdit ? "Submitted. You can still change your answers until your teacher starts correcting them." : "Submitted. Your teacher will return corrections and feedback here."}</SuccessBanner>
         <SubmittedHomeworkBlock assignment={assignment} submission={submission} />
-        <Done onClose={onClose} />
+        {onEdit ? (
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+                <DuoButton color="secondary" size="sm" onPress={onEdit}>
+                    Edit My Answers
+                </DuoButton>
+                <DuoButton size="sm" onPress={onClose}>
+                    Done
+                </DuoButton>
+            </div>
+        ) : (
+            <Done onClose={onClose} />
+        )}
     </DuoDialog>
 );
 

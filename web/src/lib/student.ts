@@ -72,6 +72,12 @@ export type Homework = {
     answers: string[] | null;
     current_question?: number | null;
     submitted_late?: boolean;
+    submitted_at?: string | null;
+    /* Handed in, and the teacher has not started on it: the answers may still be changed. */
+    editable?: boolean;
+    /* Changes typed since the hand-in, kept apart from the answers until handed in again. */
+    edited_answers?: string[] | null;
+    resubmitted_at?: string | null;
     feedback_read_at: string | null;
     teacher_corrections?: string | null;
     teacher_general_feedback?: string | null;

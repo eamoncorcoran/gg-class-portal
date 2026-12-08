@@ -108,11 +108,22 @@ reading them happens to be in.
 - Administrator reopening controls
 - Claude feedback is created only after final submission
 - Missing homework keeps both feedback fields blank
+- Answers can be changed after handing in, until the teacher starts correcting (see below)
 
 Homework feedback contains:
 
 1. Irish Corrections using An Caighdeán Oifigiúil
 2. Friendly general teacher feedback
+
+### Changing homework after handing it in
+
+A student who has handed homework in can open it again from the tracker and press **Edit My Answers**. The same form opens, with a note saying when it was handed in, and the last question's button reads **Hand in Again**.
+
+- It is allowed while the work is `submitted` and the teacher has not started on it. Starting means editing the draft feedback or returning it (`feedback_state` of `teacher_edited` or `returned`). The machine's own draft does not count: it is drafted again for the new answers.
+- While the student is changing it, what they type is saved to `edited_answers`, not `answers`. The review queue keeps showing what was handed in, and a change left half made reaches nobody. Coming back later picks the unfinished changes up again.
+- Handing in again moves the changes into `answers`, clears the feedback and drafts it afresh, re-marks a listening, and records `resubmitted_at` and `resubmissions`. The first hand-in's time and whether it was late are kept. The review drawer shows **Changed after hand-in** with the time.
+- A hard deadline that has passed closes the form as before. The server refuses a change once the teacher has started, with the reason, and the form says so if the tracker opened it before it knew.
+- Homework done on a past paper is handed in from the paper and is not covered by this.
 
 ### Uploaded homework
 

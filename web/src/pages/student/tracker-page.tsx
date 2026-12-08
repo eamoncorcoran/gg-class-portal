@@ -327,7 +327,7 @@ const ClassInfoDialog = ({ data, sittings, tz, onClose }: { data: StudentBootstr
 
 /* ---- the page ---- */
 
-type OpenItem = { kind: "checkin"; weekId: string } | { kind: "homework"; assignmentId: string } | { kind: "address" } | { kind: "class"; weekId: string };
+type OpenItem = { kind: "checkin"; weekId: string } | { kind: "homework"; assignmentId: string; edit?: boolean } | { kind: "address" } | { kind: "class"; weekId: string };
 type Celebrate = { title: string; line: string; milestone: number | null };
 
 const SIGNED_OUT = (
@@ -540,8 +540,22 @@ export const TrackerPage = () => {
         if (assignment && sub?.status === "returned") dialog = <HomeworkFeedbackDialog assignment={assignment} submission={sub} onClose={() => setOpen(null)} onRead={() => markRead("homework", sub.id)} />;
         // Homework set from past questions is done, and looked back at, on the paper itself.
         else if (assignment?.pq_ids?.length) dialog = <Navigate to={`/hw/${assignment.id}`} />;
-        else if (assignment && sub?.status === "submitted") dialog = <SubmittedHomeworkDialog assignment={assignment} submission={sub} onClose={() => setOpen(null)} />;
-        else if (assignment) dialog = <HomeworkForm assignment={assignment} tz={tz} onClose={() => setOpen(null)} onSubmitted={() => submitted("Homework in. Go hiontach!", "Corrections and feedback will appear in your weekly tracker once your teacher has been through it.")} />;
+        /* Handed in, and changeable until the teacher starts on it: the dialog offers the form again. */
+        else if (assignment && sub?.status === "submitted" && !open.edit)
+            dialog = <SubmittedHomeworkDialog assignment={assignment} submission={sub} onClose={() => setOpen(null)} onEdit={sub.editable && !assignmentClosed(assignment, now) ? () => setOpen({ ...open, edit: true }) : undefined} />;
+        else if (assignment)
+            dialog = (
+                <HomeworkForm
+                    assignment={assignment}
+                    tz={tz}
+                    onClose={() => setOpen(null)}
+                    onSubmitted={() =>
+                        sub?.status === "submitted"
+                            ? submitted("Changes in. Go hiontach!", "Your teacher will see the new answers. Corrections and feedback will appear in your weekly tracker once they have been through it.")
+                            : submitted("Homework in. Go hiontach!", "Corrections and feedback will appear in your weekly tracker once your teacher has been through it.")
+                    }
+                />
+            );
     }
 
     return (

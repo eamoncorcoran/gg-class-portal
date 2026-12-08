@@ -138,8 +138,18 @@ const FEEDBACK_COLUMNS = [
   'voice_note',
 ];
 
+/* Homework that is in may still be changed by the student, until the teacher
+   has started on it. Starting is editing the draft feedback or returning it;
+   the machine's own draft does not count, it is drafted again on a re-hand-in. */
+const STARTED_CORRECTING = new Set(['teacher_edited', 'returned']);
+const homeworkEditable = (row) => Boolean(row) && row.status === 'submitted' && !STARTED_CORRECTING.has(row.feedback_state);
+const NO_LONGER_EDITABLE = 'Your teacher has already started correcting this homework, so it can no longer be changed.';
+
 function forStudent(row) {
   if (!row) return row;
+  /* Whether the student may still change it, worked out here because the
+     feedback_state it depends on is hidden from them below. */
+  if ('assignment_id' in row) row = { ...row, editable: homeworkEditable(row) };
   /* Either flag is enough. They are written together when feedback is returned,
      but redrafting afterwards moves feedback_state back to ai_drafted while the
      status stays returned, and a student who has already read their feedback
@@ -505,6 +515,19 @@ router.put('/assignments/:id/draft', asyncRoute(async (req, res) => {
   const assignment = await accessibleAssignment(req.user.id, req.params.id);
   if (!assignment) return res.status(404).json({ error: 'Assignment not found.' });
   if (!assignmentOpen(assignment)) return res.status(409).json({ error: 'This assignment is closed.' });
+  /* Work that is in is not rewritten as it is typed: the changes wait in
+     edited_answers until the student hands it in again, so the teacher's queue
+     keeps what was handed in and a change left half made reaches nobody. */
+  const existing = await one('SELECT status, feedback_state FROM homework_submissions WHERE assignment_id=$1 AND student_id=$2', [assignment.id, req.user.id]);
+  if (existing && existing.status !== 'draft') {
+    if (!homeworkEditable(existing)) return res.status(409).json({ error: NO_LONGER_EDITABLE });
+    const edited = await one(
+      `UPDATE homework_submissions SET edited_answers=$3::jsonb,current_question=$4,updated_at=now()
+       WHERE assignment_id=$1 AND student_id=$2 RETURNING *`,
+      [assignment.id, req.user.id, JSON.stringify(parsed.data.answers), parsed.data.currentQuestion],
+    );
+    return res.json(forStudent(edited));
+  }
   const row = await one(
     `INSERT INTO homework_submissions(assignment_id,student_id,status,answers,current_question,updated_at)
      VALUES ($1,$2,'draft',$3::jsonb,$4,now())
@@ -551,8 +574,11 @@ router.post('/assignments/:id/submit', asyncRoute(async (req, res) => {
   const assignment = await accessibleAssignment(req.user.id, req.params.id);
   if (!assignment) return res.status(404).json({ error: 'Assignment not found.' });
   if (!assignmentOpen(assignment)) return res.status(409).json({ error: 'This assignment is closed.' });
-  const already = await one('SELECT status FROM homework_submissions WHERE assignment_id=$1 AND student_id=$2', [assignment.id, req.user.id]);
+  const already = await one('SELECT status, feedback_state FROM homework_submissions WHERE assignment_id=$1 AND student_id=$2', [assignment.id, req.user.id]);
   if (already?.status === 'returned') return res.status(409).json({ error: 'Your teacher has already returned this homework. Open it from your calendar to read the feedback.' });
+  /* Handing in again: allowed until the teacher has started on it. */
+  const again = already?.status === 'submitted';
+  if (again && !homeworkEditable(already)) return res.status(409).json({ error: NO_LONGER_EDITABLE });
   /* A listening or comprehension from the past papers is answered on the paper,
      in its own answer spaces, because that is what the scheme marks. Two
      students handed one in through the old plain form instead, as loose text,
@@ -602,7 +628,13 @@ router.post('/assignments/:id/submit', asyncRoute(async (req, res) => {
      ) VALUES ($1,$2,'submitted',$3::jsonb,$4,now(),$5,$6,now())
      ON CONFLICT (assignment_id,student_id) DO UPDATE
        SET answers=EXCLUDED.answers,current_question=EXCLUDED.current_question,status='submitted',
-           submitted_at=now(),submitted_late=EXCLUDED.submitted_late,
+           /* A re-hand-in keeps the first hand-in's time and whether it was late,
+              and is counted and dated as a change instead. */
+           submitted_at=CASE WHEN homework_submissions.status='draft' THEN now() ELSE COALESCE(homework_submissions.submitted_at, now()) END,
+           submitted_late=CASE WHEN homework_submissions.status='draft' THEN EXCLUDED.submitted_late ELSE homework_submissions.submitted_late END,
+           edited_answers=NULL,
+           resubmitted_at=CASE WHEN homework_submissions.status='draft' THEN homework_submissions.resubmitted_at ELSE now() END,
+           resubmissions=homework_submissions.resubmissions + CASE WHEN homework_submissions.status='draft' THEN 0 ELSE 1 END,
            ai_corrections=NULL,ai_general_feedback=NULL,
            teacher_corrections=NULL,teacher_general_feedback=NULL,feedback_state=EXCLUDED.feedback_state,
            feedback_returned_at=NULL,feedback_read_at=NULL,updated_at=now()
@@ -723,7 +755,7 @@ router.post('/assignments/:id/submit', asyncRoute(async (req, res) => {
     }
   }
 
-  await audit({ actorId: req.user.id, action: 'homework.submitted', entityType: 'homework_submission', entityId: row.id, ip: req.ip });
+  await audit({ actorId: req.user.id, action: again ? 'homework.resubmitted' : 'homework.submitted', entityType: 'homework_submission', entityId: row.id, ip: req.ip });
   res.json(forStudent({ ...row, feedback_state: feedbackState }));
 }));
 

@@ -469,11 +469,19 @@ const Body = (p: Inner) => {
     const marks = marksOf(row);
     return (
         <>
-            <DetailGrid className="sm:grid-cols-2">
+            <DetailGrid className={row.resubmitted_at ? "sm:grid-cols-3" : "sm:grid-cols-2"}>
                 <Detail label="Assignment">{assignment.title}</Detail>
                 <Detail label="Questions answered">
                     {answers.filter((a) => String(a ?? "").trim()).length}/{assignment.questions.length}
                 </Detail>
+                {row.resubmitted_at && (
+                    /* The student changed their answers after handing in. The draft feedback was made again
+                       for the new answers, so nothing here is about the old ones. */
+                    <Detail label="Changed after hand-in">
+                        {fmtDate(row.resubmitted_at, { time: true })}
+                        {Number(row.resubmissions) > 1 ? ` (${row.resubmissions} times)` : ""}
+                    </Detail>
+                )}
             </DetailGrid>
             {assignment.questions.map((q, i) => {
                 const mark = listening ? markAt(marks, i) : undefined;

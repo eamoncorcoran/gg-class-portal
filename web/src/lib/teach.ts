@@ -79,6 +79,9 @@ export type Homework = {
     answers: unknown[] | null;
     submitted_at: string | null;
     submitted_late: boolean | null;
+    /* Set when the student changed their answers after handing in; the count says how often. */
+    resubmitted_at?: string | null;
+    resubmissions?: number;
     ai_corrections: string | null;
     ai_general_feedback: string | null;
     teacher_corrections: string | null;
