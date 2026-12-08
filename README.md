@@ -280,6 +280,10 @@ which revokes every existing subscription. An administrator's feed carries every
 published deadline; a student's carries only their own outstanding work, and drops
 anything they have already handed in.
 
+### Video Students
+
+The students being filmed for the video series about joining the course. Open a conversation in Private messages and press **Add to Video Students**; the button then reads **Video student** and pressing it again takes them out. The **Video Students** filter beside All, Unread and Read shows only them, with a camera beside their name in the list. It is a mark of the teacher's own, stored as `users.video_student`; no student route reads it. Migration 071.
+
 ### Private messages offline
 
 The hub keeps a copy of itself and of the private messages on the device

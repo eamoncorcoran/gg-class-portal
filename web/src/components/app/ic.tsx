@@ -55,6 +55,7 @@ export const UploadCloud02 = bold(P.CloudArrowUp);
 export const LifeBuoy01 = bold(P.Lifebuoy);
 export const Grid01 = bold(P.SquaresFour);
 export const Star01 = bold(P.Star);
+export const VideoCamera = bold(P.VideoCamera);
 export const Stars02 = bold(P.Sparkle);
 export const Share07 = bold(P.ShareNetwork);
 export const Share04 = bold(P.Export);
