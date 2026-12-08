@@ -186,7 +186,7 @@ export const Thread = ({
                                         </p>
                                     )}
                                     {!own && !joinsPrev && <p className="mb-1 ml-1 text-xs font-bold text-tertiary">{m.senderName}</p>}
-                                    {m.body && <p className={cx("max-w-[85%] rounded-2xl px-4 py-2.5 text-md leading-6 break-words whitespace-pre-wrap", own ? "bg-brand-solid text-white" : "bg-secondary text-primary")}>{withLinks(m.body)}</p>}
+                                    {m.body && <p className={cx("max-w-[85%] rounded-2xl px-4 py-2.5 text-md leading-6 break-words whitespace-pre-wrap", own ? "bg-brand-solid text-white" : "bg-secondary text-primary", m.pending && "opacity-60")}>{withLinks(m.body)}</p>}
                                     {attached.length > 0 && (
                                         <div className={cx("flex w-full max-w-[85%] flex-col gap-1.5", own ? "items-end" : "items-start", m.body && "mt-1.5")}>
                                             {attached.map((f) =>
@@ -194,7 +194,11 @@ export const Thread = ({
                                             )}
                                         </div>
                                     )}
-                                    {endsRun && (
+                                    {m.pending ? (
+                                        <p className={cx("mt-1 text-[11px] font-semibold", m.pendingError ? "text-error-primary" : "text-quaternary", own ? "mr-1" : "ml-1")}>
+                                            {m.pendingError ? `Not sent: ${m.pendingError}` : "Will send when you are back online"}
+                                        </p>
+                                    ) : endsRun && (
                                         <p className={cx("mt-1 text-[11px] font-semibold text-quaternary", own ? "mr-1" : "ml-1")}>
                                             {timeLabel(m.createdAt)}
                                             {own && m.id === lastMine?.id && m.readAt ? " · Seen" : ""}

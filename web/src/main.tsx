@@ -198,6 +198,12 @@ const draw = (app: React.ReactNode) =>
         </StrictMode>,
     );
 
+/* The hub keeps a copy of itself and of the private messages on this device, so it opens without a
+   connection (see public/sw.js). Nothing depends on the registration succeeding. */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
 loadMe().then(async (me) => {
     if (!me) return draw(<SignedOut />);
     const coursesOnly = isCoursesOnly(me);

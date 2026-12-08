@@ -24,6 +24,7 @@ const OPEN_EXACT = new Set([
   '/robots.txt',
   '/favicon.ico',
   '/logo.webp',         // on the sign-in and booking pages
+  '/sw.js',             // the offline worker: code, no content; it registers from the sign-in page too
   '/manifest.webmanifest',    // the phone reads these without a session when the hub is added to a home screen
   '/apple-touch-icon.png',
   '/icon-192.png',

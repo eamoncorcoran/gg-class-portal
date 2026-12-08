@@ -9,7 +9,8 @@ import { Navigate } from "react-router";
 import { Avatar } from "@/components/app/hub-parts";
 import { Thread } from "@/components/app/message-thread";
 import { Page } from "@/components/app/page-parts";
-import { type Outgoing, STUDENT_ACCEPT, type StudentThread, sendMessage, setUnread } from "@/lib/messages";
+import { type Outgoing, STUDENT_ACCEPT, type StudentThread, queuedMessage, sendMessage, setUnread } from "@/lib/messages";
+import { isNetworkFailure, useOnline, usePending } from "@/lib/outbox";
 import { api, useMe, useStudentBootstrap } from "@/lib/portal";
 import { SignInCard } from "./password-pages";
 
@@ -19,6 +20,8 @@ const Conversation = () => {
     const boot = useStudentBootstrap();
     const [data, setData] = useState<StudentThread | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const waiting = usePending("/api/student/messages");
+    const online = useOnline();
     const load = useCallback(async () => {
         try {
             const d = await api<StudentThread>("/api/student/messages");
@@ -26,7 +29,7 @@ const Conversation = () => {
             setError(null);
             setUnread(0); // opening the conversation is reading it
         } catch (e) {
-            setError((e as Error).message);
+            setError(isNetworkFailure(e) ? "You are offline, and your messages are not kept on this device yet. They will load when you are back online." : (e as Error).message);
         }
     }, []);
     // While the conversation is open and in view, look for a reply every ten seconds.
@@ -43,7 +46,7 @@ const Conversation = () => {
 
     const send = async (out: Outgoing) => {
         const message = await sendMessage("/api/student/messages", out);
-        setData((d) => (d ? { ...d, messages: [...d.messages, message] } : d));
+        if (message) setData((d) => (d ? { ...d, messages: [...d.messages, message] } : d));
     };
 
     const teacher = data?.teacher;
@@ -56,6 +59,12 @@ const Conversation = () => {
                     <p className="text-sm text-tertiary">Private. Only you and your teacher see this.</p>
                 </div>
             </header>
+            {(!online || waiting.length > 0) && (
+                <p role="status" className="border-b-2 border-secondary bg-warning-primary px-4 py-2 text-sm font-semibold text-warning-primary">
+                    {!online ? "You are offline. " : ""}
+                    {waiting.length ? `${waiting.length === 1 ? "Your message" : `${waiting.length} messages`} will send ${online ? "shortly" : "when you are back online"}.` : "Anything you write will send when you are back online."}
+                </p>
+            )}
             {error && !data ? (
                 <p className="p-6 text-md text-tertiary">{error}</p>
             ) : !data ? (
@@ -63,7 +72,7 @@ const Conversation = () => {
             ) : (
                 <Thread
                     className="flex-1"
-                    messages={data.messages}
+                    messages={[...data.messages, ...waiting.map((q) => queuedMessage(q, false))]}
                     mine={(m) => !m.fromTeacher}
                     onSend={send}
                     placeholder={`Write to ${data.teacher.firstName}`}

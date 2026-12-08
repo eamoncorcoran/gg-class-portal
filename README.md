@@ -269,6 +269,17 @@ which revokes every existing subscription. An administrator's feed carries every
 published deadline; a student's carries only their own outstanding work, and drops
 anything they have already handed in.
 
+### Private messages offline
+
+The hub keeps a copy of itself and of the private messages on the device
+(`web/public/sw.js`, registered from `web/src/main.tsx`). Opened without a
+connection, it shows the conversations as they were the last time it had one,
+with a banner saying so. A reply written then is kept on the device
+(`web/src/lib/outbox.ts`) and drawn in the conversation as waiting; it is sent
+the moment the connection is back, and the list is read again so it shows as
+sent. Words only: a file or a voice note needs the connection there and then,
+and the thread says so. Signing out clears what was kept.
+
 ### Leaving the course
 
 Students reach settings by clicking their name in the top right. Inside, behind

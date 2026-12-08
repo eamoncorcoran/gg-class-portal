@@ -2,9 +2,10 @@
 // this file is the types, and the count of unread messages that the header and the console show.
 import { useEffect, useSyncExternalStore } from "react";
 import { api, upload, useMe } from "./portal";
+import { type Queued, isNetworkFailure, isOnline, queueReply } from "./outbox";
 
 export type MessageFile = { id: string; kind: "file" | "voice"; name: string; mime: string; size: number; seconds: number; url: string };
-export type Message = { id: string; fromTeacher: boolean; senderName: string; body: string; createdAt: string; readAt: string | null; files: MessageFile[] };
+export type Message = { id: string; fromTeacher: boolean; senderName: string; body: string; createdAt: string; readAt: string | null; files: MessageFile[]; /** written without a connection, and waiting to go */ pending?: boolean; /** why the hub would not take it, when it would not */ pendingError?: string };
 /** What is being sent: words, files picked from the device, and (the teacher only) a voice note just recorded. */
 export type Outgoing = { body: string; files: File[]; voice: { blob: Blob; seconds: number; fileName: string } | null };
 export type Teacher = { name: string; firstName: string; avatar?: string };
@@ -21,9 +22,27 @@ export const STUDENT_ACCEPT = ".pdf,.doc,.docx";
 export const TEACHER_ACCEPT = ".pdf,.doc,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.gif,.webp,.mp3,.m4a,.txt";
 export const fileSize = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 
-/** Sends a message to `path`: plain JSON when it is only words, a form when anything is attached. */
-export const sendMessage = async (path: string, out: Outgoing): Promise<Message> => {
-    if (!out.files.length && !out.voice) return (await api<{ message: Message }>(path, { method: "POST", json: { body: out.body } })).message;
+/** A reply kept for later, drawn in the conversation as if it had gone. */
+export const queuedMessage = (q: Queued, fromTeacher: boolean): Message => ({ id: q.id, fromTeacher, senderName: "", body: q.body, createdAt: q.createdAt, readAt: null, files: [], pending: true, pendingError: q.error });
+
+/** Sends a message to `path`: plain JSON when it is only words, a form when anything is attached.
+    Words written without a connection are kept and sent when it is back, and null comes back:
+    the conversation draws them from the outbox instead. */
+export const sendMessage = async (path: string, out: Outgoing): Promise<Message | null> => {
+    if (!out.files.length && !out.voice) {
+        if (!isOnline()) {
+            queueReply(path, out.body);
+            return null;
+        }
+        try {
+            return (await api<{ message: Message }>(path, { method: "POST", json: { body: out.body } })).message;
+        } catch (e) {
+            if (!isNetworkFailure(e)) throw e;
+            queueReply(path, out.body);
+            return null;
+        }
+    }
+    if (!isOnline()) throw new Error("You are offline. Words will be kept and sent later, but a file or a voice note needs a connection: take it off and send the words, or wait until you are back online.");
     const form = new FormData();
     form.append("body", out.body);
     for (const f of out.files) form.append("files", f, f.name);

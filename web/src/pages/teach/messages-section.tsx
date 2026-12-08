@@ -14,7 +14,8 @@ import { DuoSelect } from "@/components/app/duo-select";
 import { COURSE_TYPES } from "@/lib/portal";
 import { toast } from "@/components/app/toast";
 import { Thread } from "@/components/app/message-thread";
-import { type Inbox, type Outgoing, TEACHER_ACCEPT, type TeacherThread, sendMessage, setUnread, whenLabel } from "@/lib/messages";
+import { type Inbox, type Outgoing, TEACHER_ACCEPT, type TeacherThread, queuedMessage, sendMessage, setUnread, whenLabel } from "@/lib/messages";
+import { isNetworkFailure, onSent, useOnline, usePending, usePendingCount } from "@/lib/outbox";
 import { api } from "@/lib/portal";
 import { cx } from "@/utils/cx";
 
@@ -25,14 +26,16 @@ const Open = ({ studentId, onChanged }: { studentId: string; onChanged: () => vo
     const [marking, setMarking] = useState(false);
     const [data, setData] = useState<TeacherThread | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const path = `/api/admin/messages/${studentId}`;
+    const waiting = usePending(path);
     const load = useCallback(async () => {
         try {
-            setData(await api<TeacherThread>(`/api/admin/messages/${studentId}`));
+            setData(await api<TeacherThread>(path));
             setError(null);
         } catch (e) {
-            setError((e as Error).message);
+            setError(isNetworkFailure(e) ? "You are offline, and this conversation is not kept on this device yet. It will load when you are back online." : (e as Error).message);
         }
-    }, [studentId]);
+    }, [path]);
     useEffect(() => {
         setData(null);
         load().then(onChanged);
@@ -42,8 +45,8 @@ const Open = ({ studentId, onChanged }: { studentId: string; onChanged: () => vo
     }, [load]);
 
     const send = async (out: Outgoing) => {
-        const message = await sendMessage(`/api/admin/messages/${studentId}`, out);
-        setData((d) => (d ? { ...d, messages: [...d.messages, message] } : d));
+        const message = await sendMessage(path, out);
+        if (message) setData((d) => (d ? { ...d, messages: [...d.messages, message] } : d));
         onChanged();
     };
     /* Your own "come back to this". The conversation closes, because having it open is reading it,
@@ -85,7 +88,7 @@ const Open = ({ studentId, onChanged }: { studentId: string; onChanged: () => vo
             </header>
             <Thread
                 className="flex-1"
-                messages={data.messages}
+                messages={[...data.messages, ...waiting.map((q) => queuedMessage(q, true))]}
                 mine={(m) => m.fromTeacher}
                 onSend={send}
                 placeholder={`Reply to ${s.name.split(" ")[0]}`}
@@ -148,8 +151,18 @@ export const MessagesSection = () => {
     useEffect(() => {
         load();
         const t = window.setInterval(() => document.visibilityState !== "hidden" && load(), 20_000);
-        return () => window.clearInterval(t);
+        // Replies kept while offline have gone: say so, and read the list again so they show as sent.
+        const off = onSent((n) => {
+            toast(n === 1 ? "Your reply was sent" : `${n} replies were sent`);
+            load();
+        });
+        return () => {
+            window.clearInterval(t);
+            off();
+        };
     }, [load]);
+    const online = useOnline();
+    const kept = usePendingCount();
 
     /* All, or only what is waiting (a new message, or one you marked unread), or only what is dealt with. */
     const [show, setShow] = useState<"all" | "unread" | "read">("all");
@@ -170,6 +183,12 @@ export const MessagesSection = () => {
                     </DuoButton>
                 }
             />
+            {(!online || kept > 0) && (
+                <p role="status" className="mb-3 rounded-2xl border-2 border-warning-primary bg-warning-primary px-4 py-2.5 text-sm font-semibold text-warning-primary">
+                    {!online ? "You are offline. These are the messages you had the last time you were connected. " : ""}
+                    {kept > 0 ? `${kept === 1 ? "One reply is" : `${kept} replies are`} waiting and will send ${online ? "shortly" : "when you are back online"}.` : "Replies you write now will send when you are back online."}
+                </p>
+            )}
             {/* Side by side when the box itself is wide enough (it depends on which menus are open, not
                 on the screen); otherwise the list, then the conversation with a way back. */}
             <div className="@container">

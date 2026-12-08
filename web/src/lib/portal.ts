@@ -71,6 +71,14 @@ export const signOut = async () => {
     } finally {
         me = null;
         emit();
+        // What was kept on this device for offline goes with the session.
+        try {
+            localStorage.removeItem("gg.outbox");
+            navigator.serviceWorker?.controller?.postMessage({ type: "clear" });
+            if ("caches" in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+        } catch {
+            /* nothing kept */
+        }
     }
 };
 export const PORTAL_ORIGIN = "http://localhost:3121";
