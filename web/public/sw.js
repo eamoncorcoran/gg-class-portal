@@ -80,6 +80,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const own = url.origin === self.location.origin;
 
+  /* The mock oral rooms are pages of their own, not the hub: left to the
+     browser, so one of them is never kept as the hub's offline shell. */
+  if (request.mode === 'navigate' && own && url.pathname.startsWith('/mock-oral/')) return;
   if (request.mode === 'navigate' && own) {
     event.respondWith(networkFirst(request, SHELL));
     return;

@@ -45,6 +45,7 @@ const OPEN_PREFIXES = [
   '/calendar/',             // a calendar feed, addressed by its own long secret token
   '/assets/',               // the app's code and styles, needed to draw the sign-in page
   '/icons/',                // the old interface's icons
+  '/oral/',                 // the mock oral rooms' code and styles; what they show needs a booking's or an examiner's key
 ];
 
 /* A page of the app: a GET for an address with no file extension, outside the

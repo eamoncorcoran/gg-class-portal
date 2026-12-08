@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Mock oral</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/oral/style.css">
+  <script src="/oral/livekit-client.js"></script>
+  <script type="module" src="/oral/room.js"></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/oral/logo.webp" alt="Gaeilgeoir Guides">
+    <div>
+      <div class="title" id="title">Mock oral</div>
+      <div class="sub" id="sub" hidden></div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill green" id="live" hidden><span class="dot on"></span>In your exam</span>
+  </header>
+
+  <!-- 1. hello: the day and time, and the way in -->
+  <main class="narrow stack" id="view-hello" hidden>
+    <div>
+      <h1 id="hello-title">Your mock oral</h1>
+      <p class="lead" id="hello-lead"></p>
+    </div>
+    <div class="card stack" id="hello-card">
+      <div class="facts" id="hello-facts"></div>
+      <button class="btn primary big" type="button" id="hello-go">Join the waiting room</button>
+      <p class="muted small center" id="hello-note">Your browser will ask to use your camera and microphone. Choose Allow.</p>
+    </div>
+  </main>
+
+  <!-- 2. the waiting room -->
+  <main class="narrow stack" id="view-waiting" hidden>
+    <div>
+      <h1>You are in the waiting room</h1>
+      <p class="lead">Stay on this page. When an examiner is ready, your oral starts by itself.</p>
+    </div>
+    <div class="card stack">
+      <div class="waiting-line"><span class="pulse"></span><span>Waiting for an examiner</span></div>
+      <div class="preview">
+        <video id="preview" autoplay muted playsinline></video>
+        <div class="msg" id="preview-msg" hidden></div>
+        <div class="tag" id="preview-tag"></div>
+      </div>
+      <div class="checks">
+        <span class="check" id="check-cam">Camera</span>
+        <span class="check" id="check-mic">Microphone</span>
+      </div>
+      <div id="meter-wrap">
+        <div class="small muted" style="margin-bottom:6px">Say something. The bar moves when your microphone hears you.</div>
+        <div class="meter"><i id="meter"></i></div>
+      </div>
+      <p class="notice" id="media-warn" hidden></p>
+    </div>
+    <div class="center"><button class="link" id="leave">Leave the waiting room</button></div>
+  </main>
+
+  <!-- 3. the exam -->
+  <div class="call-body" id="view-exam" hidden>
+    <div class="call-col">
+      <div class="stage-row">
+        <div class="stage" id="stage">
+          <div class="remote" id="remote"></div>
+          <video class="pip" id="local" autoplay muted playsinline hidden></video>
+          <div class="msg" id="stage-msg"></div>
+          <div class="tag" id="stage-tag" hidden></div>
+        </div>
+        <aside class="chat" id="chat" hidden aria-label="Chat"></aside>
+      </div>
+      <div class="bar">
+        <button class="ctl" id="mic" type="button"><span class="ic"></span><span class="lb">Mute</span></button>
+        <button class="ctl" id="cam" type="button"><span class="ic"></span><span class="lb">Stop video</span></button>
+        <button class="ctl" id="chat-btn" type="button"><span class="ic"></span><span class="lb">Chat</span><span class="badge" id="chat-badge" hidden></span></button>
+        <button class="ctl on" id="hear" type="button" hidden>Click to hear the examiner</button>
+      </div>
+      <p class="notice" id="call-warn" hidden></p>
+    </div>
+  </div>
+
+  <!-- 4. finished, or left -->
+  <main class="narrow" id="view-done" hidden>
+    <div class="card stack center">
+      <div class="done-tick"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h1>Your mock oral is finished</h1>
+      <p class="lead" id="done-text" style="margin-top:0">Well done. Your marks and feedback will be emailed to you. You can close this page now.</p>
+      <a class="btn primary big" id="done-report" hidden>Download my report</a>
+    </div>
+  </main>
+
+  <main class="narrow" id="view-left" hidden>
+    <div class="card stack center">
+      <h1 id="left-title">You have left the waiting room</h1>
+      <p class="lead" id="left-text" style="margin-top:0">If that was a mistake you can go straight back in.</p>
+      <button class="btn primary big" id="rejoin">Go back to the waiting room</button>
+    </div>
+  </main>
+</body>
+</html>

@@ -215,6 +215,8 @@ function bookingView() {
     ${booking.link
       ? `<a class="btn primary mo-join" href="${escapeHtml(booking.link)}" target="_blank" rel="noopener">Join your mock oral</a>`
       : '<p class="mo-soon">Your link to join will be emailed to you before the day, and will show here.</p>'}
+    ${booking.hasReport
+      ? `<a class="btn mo-join" href="/api/mock-oral/public/room/report?b=${encodeURIComponent(state.token)}" download>Download your report</a>` : ''}
     ${booking.note ? `<p class="mo-note">${escapeHtml(booking.note)}</p>` : ''}
     ${state.error ? `<p class="mo-cal-error" role="alert">${escapeHtml(state.error)}</p>` : ''}
     ${foot}

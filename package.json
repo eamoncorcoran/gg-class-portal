@@ -34,6 +34,8 @@
     "express-rate-limit": "^8.0.1",
     "fflate": "^0.8.3",
     "helmet": "^8.1.0",
+    "livekit-client": "^2.26.2",
+    "livekit-server-sdk": "^2.20.1",
     "luxon": "^3.7.2",
     "multer": "^2.0.2",
     "node-cron": "^4.2.1",

@@ -34,6 +34,7 @@ import { refreshZoomApi } from './src/zoom.js';
 import { refreshBunny } from './src/bunny.js';
 import sraithRoutes from './src/routes/sraith.js';
 import mockOralRoutes from './src/routes/mockoral.js';
+import oralRoomRoutes from './src/routes/oralrooms.js';
 import { warmSraithAudio } from './src/sraith.js';
 import { startBoardNotifier } from './src/boardsweep.js';
 import { fillZoomLinks } from './src/zoomlinks.js';
@@ -63,6 +64,17 @@ app.disable('x-powered-by');
 /* Not for search engines: said on every response, before anything else can answer. */
 app.use(noIndex);
 app.get('/robots.txt', (_req, res) => res.type('text/plain').send(ROBOTS_TXT));
+/* Where the mock oral video connects: the LiveKit project named in the
+   environment. LiveKit Cloud answers on the project's own address and hands the
+   call to a regional one beside it, so both are named. */
+function livekitHosts() {
+  if (!config.livekit.url) return [];
+  const { host } = new URL(config.livekit.url);
+  const secure = config.livekit.url.startsWith('wss');
+  const own = secure ? [`wss://${host}`, `https://${host}`] : [`ws://${host}`, `http://${host}`];
+  return host.endsWith('.livekit.cloud') ? [...own, 'wss://*.livekit.cloud', 'https://*.livekit.cloud'] : own;
+}
+
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -94,7 +106,7 @@ app.use(helmet({
       // Bunny's upload endpoint: videos on the board go there straight from the
       // browser, signed by this server for one video at a time.
       connectSrc: ["'self'", 'https://*.leadconnectorhq.com', 'wss://*.leadconnectorhq.com',
-        'https://*.msgsndr.com', 'https://video.bunnycdn.com'],
+        'https://*.msgsndr.com', 'https://video.bunnycdn.com', ...livekitHosts()],
       // Video players only. nocookie for YouTube so a class board is not
       // setting advertising cookies on students.
       frameSrc: ["'self'", 'https://www.loom.com', 'https://loom.com',
@@ -269,6 +281,8 @@ app.use('/api/media', mediaRoutes);
 app.use('/api/live', liveRoutes);
 // The Sraith Pictiúr revision section, for the Irish for Primary Teaching class.
 app.use('/api/sraith', sraithRoutes);
+// The rooms the orals are held in. First, because its addresses sit inside the booking router's.
+app.use('/api/mock-oral', oralRoomRoutes);
 app.use('/api/mock-oral', mockOralRoutes);
 // Calendar apps subscribe with no cookies, so this one authenticates by URL token.
 app.use('/calendar', calendarRoutes);
@@ -327,6 +341,9 @@ app.use(express.static(publicDir, {
     // went out kept the old one for an hour. no-cache still uses the ETag,
     // so an unchanged page costs a 304 and nothing more.
     if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    // The mock oral rooms are a few small files that import each other by name,
+    // so none of them can carry a version. An examiner must never be on last week's.
+    if (filePath.includes(`${path.sep}oral${path.sep}`)) res.setHeader('Cache-Control', 'no-cache');
   },
 }));
 
@@ -381,6 +398,29 @@ app.get('/mock-oral', (req, res, next) => {
   if (!cachedBooking || !config.isProduction) cachedBooking = pageHtml('mock-oral.html');
   res.setHeader('Cache-Control', 'no-cache');
   res.type('html').send(cachedBooking);
+});
+
+/* The mock oral rooms: three pages of their own, like the booking page.
+     /mock-oral/room?b=<token>       a student's waiting room and oral
+     /mock-oral/examiner?k=<key>     an examiner's room
+     /mock-oral/rooms/<day>          the teacher's view of the day, signed in
+   The first two carry their own key and need no sign-in. */
+const oralPage = (file) => (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  // The keys are in the address, so the address goes nowhere else.
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.type('html').send(fsSync.readFileSync(path.join(publicDir, 'oral', file), 'utf8'));
+};
+app.get('/mock-oral/room', oralPage('room.html'));
+app.get('/mock-oral/examiner', oralPage('examiner.html'));
+app.get('/mock-oral/rooms/:dayId', (req, res, next) => {
+  if (req.user?.role !== 'admin') return res.redirect(302, '/');
+  return oralPage('rooms.html')(req, res, next);
+});
+/* LiveKit's browser library, straight from the package the server already has. */
+app.get('/oral/livekit-client.js', (_req, res) => {
+  res.setHeader('Cache-Control', config.isProduction ? 'public, max-age=86400' : 'no-cache');
+  res.type('js').sendFile(path.join(__dirname, 'node_modules', 'livekit-client', 'dist', 'livekit-client.umd.js'));
 });
 
 /* The old interface, kept at /legacy for as long as the new one is settling

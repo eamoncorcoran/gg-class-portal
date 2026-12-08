@@ -131,15 +131,19 @@ function fail(status, message) {
 /* Which mock oral a day is: Mock 1, Mock 2 and so on, in date order through one
    school year (August to July), so next year's start again at Mock 1. It is
    what a student calls them, and it tells four near-identical bookings apart. */
-const DAY_NUMBER = `(SELECT count(*)::int FROM mock_oral_days o
+export const DAY_NUMBER = `(SELECT count(*)::int FROM mock_oral_days o
     WHERE o.on_date <= d.on_date
       AND date_trunc('year', o.on_date - interval '7 months') = date_trunc('year', d.on_date - interval '7 months'))`;
 export const mockLabel = (number) => `Mock ${number}`;
+
+/* A student's own door into the day's rooms. */
+export const roomUrl = (token) => `${config.appUrl}/mock-oral/room?b=${token}`;
 
 const BOOKING_SELECT = `
   SELECT b.id, b.day_id, b.student_id, b.slot, b.examiner, b.starts_at, b.status, b.created_at,
          d.on_date, d.note, d.examiners, ${DAY_NUMBER} day_number,
          COALESCE(e.name,'') examiner_name, COALESCE(e.link,'') examiner_link,
+         d.rooms_on, b.marks_submitted_at,
          b.manage_token,
          COALESCE(NULLIF(b.name,''), u.name, '') student_name,
          COALESCE(NULLIF(b.email,''), u.email, '') student_email
@@ -164,7 +168,12 @@ function oralFrom(row) {
     minutes: ORAL_MINUTES,
     examiner: row.examiner,
     examinerName: row.examiner_name || '',
-    link: row.examiner_link || '',
+    /* With rooms on, the oral is held in the portal: the student's link is
+       their own waiting room, and it is the booking's token that lets them in.
+       Without, it is whatever outside link the teacher gave the examiner. */
+    link: row.rooms_on && row.manage_token ? roomUrl(row.manage_token) : row.examiner_link || '',
+    rooms: Boolean(row.rooms_on),
+    hasReport: Boolean(row.marks_submitted_at),
     note: row.note || '',
     /* Where this one booking can be seen and cancelled without signing in. The
        token in it is the booking's own, and only ever goes to whoever made it. */

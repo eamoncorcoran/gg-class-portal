@@ -146,6 +146,9 @@ export const MockOralDay = ({ dayId, overview, reloadOverview }: { dayId: string
                         <DuoButton color="secondary" size="sm" onPress={() => setEditing(true)}>
                             Edit day
                         </DuoButton>
+                        <a href={`/mock-oral/rooms/${day.id}`} className="inline-flex h-10.5 items-center rounded-2xl border-2 border-b-4 border-secondary bg-primary px-3.5 text-[13px] font-bold tracking-[0.8px] text-brand-secondary uppercase hover:bg-primary_hover">
+                            Live rooms
+                        </a>
                         <a href={`/api/mock-oral/admin/days/${day.id}/export.csv`} download className="inline-flex h-10.5 items-center rounded-2xl border-2 border-b-4 border-secondary bg-primary px-3.5 text-[13px] font-bold tracking-[0.8px] text-brand-secondary uppercase hover:bg-primary_hover">
                             Download list
                         </a>

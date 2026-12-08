@@ -45,6 +45,14 @@ export const config = Object.freeze({
     clientSecret: process.env.ZOOM_CLIENT_SECRET || '',
     webhookSecret: process.env.ZOOM_WEBHOOK_SECRET || '',
   },
+  /* LiveKit carries the video for mock oral rooms: each examiner's room is a
+     LiveKit room, and this server hands out the short-lived passes into it.
+     Unset, rooms cannot be switched on and nothing else changes. */
+  livekit: {
+    url: (process.env.LIVEKIT_URL || '').replace(/\/$/, ''),
+    apiKey: process.env.LIVEKIT_API_KEY || '',
+    apiSecret: process.env.LIVEKIT_API_SECRET || '',
+  },
   uploadDir: path.resolve(process.env.UPLOAD_DIR || './uploads'),
   /* Student work and teacher voice notes never go in uploadDir, because that
      directory is served publicly for assignment resources. They live here and

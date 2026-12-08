@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Examiner room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/oral/style.css">
+  <script src="/oral/livekit-client.js"></script>
+  <script type="module" src="/oral/examiner.js"></script>
+</head>
+<body class="call-page">
+  <header class="top">
+    <img src="/oral/logo.webp" alt="Gaeilgeoir Guides">
+    <div>
+      <div class="title" id="title">Mock oral</div>
+      <div class="sub" id="sub">Examiner</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="chips" id="chips" aria-label="The other rooms"></div>
+    <span class="pill" id="conn"><span class="dot"></span>Connecting</span>
+  </header>
+
+  <div class="call-body">
+    <div class="call-col">
+      <div class="stage-row">
+        <div class="stage" id="stage">
+          <div class="remote" id="remote"></div>
+          <video class="pip" id="local" autoplay muted playsinline hidden></video>
+          <div class="msg" id="stage-msg"></div>
+          <div class="tag" id="stage-tag" hidden></div>
+          <div class="clock" id="timer" hidden>00:00</div>
+          <div class="banner" id="share-banner" hidden>You are sharing your screen</div>
+        </div>
+        <aside class="chat" id="chat" hidden aria-label="Chat"></aside>
+      </div>
+
+      <div class="bar">
+        <button class="ctl" id="mic" type="button"><span class="ic"></span><span class="lb">Mute</span></button>
+        <button class="ctl" id="cam" type="button"><span class="ic"></span><span class="lb">Stop video</span></button>
+        <button class="ctl" id="share" type="button" hidden><span class="ic"></span><span class="lb">Share screen</span></button>
+        <button class="ctl" id="chat-btn" type="button" hidden><span class="ic"></span><span class="lb">Chat</span><span class="badge" id="chat-badge" hidden></span></button>
+        <button class="ctl on" id="hear" type="button" hidden>Click to hear the student</button>
+        <span class="gap" id="bar-gap" hidden></span>
+        <button class="ctl end" id="end" type="button" hidden><span class="ic"></span><span class="lb">End exam</span></button>
+        <button class="link" id="return" type="button" hidden>Send back to waiting room</button>
+      </div>
+      <p class="notice" id="call-warn" hidden></p>
+    </div>
+
+    <aside class="side">
+      <!-- free: who is waiting -->
+      <div id="side-waiting" style="display:contents">
+        <div class="side-head"><h2>Waiting room</h2><span class="pill" id="w-count">0</span></div>
+        <p class="error" id="error" role="alert"></p>
+        <div class="side-scroll"><div class="list" id="waiting"></div></div>
+      </div>
+      <!-- with a student: their marking sheet -->
+      <div id="side-sheet" style="display:contents" hidden></div>
+    </aside>
+  </div>
+
+  <div class="gate" id="gate" hidden>
+    <form class="card stack" id="gate-form" novalidate>
+      <div>
+        <h1 id="gate-title">Open your room</h1>
+        <p class="lead" id="gate-lead">Students see this name when you bring them in.</p>
+      </div>
+      <label class="field">
+        <span>Your name</span>
+        <input class="input" id="gate-name" maxlength="60" autocomplete="name">
+      </label>
+      <p class="error" id="gate-error" role="alert"></p>
+      <button class="btn primary big" id="gate-go" type="submit">Open my room</button>
+      <p class="muted small center">Your browser will ask to use your camera and microphone. Choose Allow.</p>
+    </form>
+  </div>
+</body>
+</html>

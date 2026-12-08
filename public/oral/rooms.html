@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Mock oral rooms</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/oral/style.css">
+  <script type="module" src="/oral/rooms.js"></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/oral/logo.webp" alt="Gaeilgeoir Guides">
+    <div>
+      <div class="title" id="title">Mock oral rooms</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="spacer"></div>
+    <a class="btn small" href="/">Back to the portal</a>
+  </header>
+
+  <main class="host">
+    <p class="error" id="error" role="alert"></p>
+
+    <section class="card">
+      <div class="switch-row">
+        <div>
+          <h2 id="on-title">Hold this day's orals in the portal</h2>
+          <p class="muted small" id="on-text" style="margin-top:4px"></p>
+        </div>
+        <button class="btn primary" id="on-btn" type="button">Switch rooms on</button>
+      </div>
+      <p class="notice" id="video-note" style="margin-top:12px" hidden>Video is not set up on the portal yet, so rooms cannot be switched on. It needs the three LIVEKIT settings.</p>
+    </section>
+
+    <div id="when-on" hidden>
+      <section class="card">
+        <div class="card-head"><span class="step">1</span><h2>Your examiners</h2><span class="pill" id="ex-count"></span></div>
+        <p class="muted small">Each examiner gets their own private link to their room. Add a name and an email, then send the invitations.</p>
+        <div id="examiners" style="margin-top:10px"></div>
+        <div class="add-row"><button class="btn primary" id="invite-all" type="button">Email every examiner their link</button><span class="muted small" id="invite-note"></span></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span class="step">2</span><h2>Your students</h2></div>
+        <p class="muted small">Every booked student has their own link to join, in their details and reminder emails and on their booking page. Nothing to type: the room already knows who they are.</p>
+        <div class="add-row"><button class="btn" id="email-students" type="button">Email every student their link</button><span class="muted small" id="students-note"></span></div>
+        <form class="add-row" id="walk-form" novalidate style="margin-top:14px">
+          <input class="input" id="walk-name" maxlength="80" placeholder="Add a student without a booking: full name" autocomplete="off" aria-label="Name of the student to add">
+          <input class="input" id="walk-email" type="email" maxlength="200" placeholder="Their email, for the report" autocomplete="off" aria-label="Email of the student to add">
+          <button class="btn" type="submit">Add student</button>
+        </form>
+        <div class="linkbox" id="walk-result" style="margin-top:12px" hidden>
+          <code id="walk-link"></code>
+          <button class="btn" id="walk-copy" type="button">Copy their link</button>
+        </div>
+        <p class="muted small" id="walk-note" style="margin-top:6px" hidden></p>
+      </section>
+
+      <div class="host-cols">
+        <section class="card">
+          <div class="card-head"><h2>Waiting room</h2><span class="pill" id="w-count">0</span></div>
+          <div class="list" id="waiting"></div>
+          <div class="card-head" style="margin-top:18px"><h2>Not here yet</h2><span class="pill" id="n-count">0</span></div>
+          <div class="list" id="not-arrived"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Finished</h2><span class="pill" id="d-count">0</span></div>
+          <div class="list" id="done"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

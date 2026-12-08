@@ -1485,6 +1485,7 @@ function mockOralDayView() {
           : day.booked ? 'Booking is closed. Nobody new can book.'
             : 'Booking is closed. Students cannot see this day yet.',
       `<button class="btn" id="mo-edit">Edit day</button>
+       <a class="btn" href="/mock-oral/rooms/${day.id}">Live rooms</a>
        <a class="btn" href="/api/mock-oral/admin/days/${day.id}/export.csv" download>Download list</a>
        <button class="btn" id="mo-email" ${day.booked ? '' : 'disabled'}>Email students their details</button>
        ${day.past ? '' : `<button class="btn ${day.bookingOpen ? '' : 'primary'}" id="mo-toggle">${day.bookingOpen ? 'Close booking' : 'Open booking'}</button>`}`)}

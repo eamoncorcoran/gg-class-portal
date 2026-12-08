@@ -831,3 +831,75 @@ export async function sendMockOralDetails({ student, oral }) {
   });
   return sendEmail({ ...message, html: layout({ ...page }) });
 }
+
+/* Mock oral rooms.
+   ------------------------------------------------------------------
+   Two more emails, for a day that holds its orals in the portal: the link an
+   examiner opens their room with, and the report a student gets when their
+   marks are submitted. */
+
+function oralDate(date) {
+  return new Intl.DateTimeFormat('en-IE', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  }).format(new Date(`${date}T12:00:00Z`)).replace(',', '');
+}
+
+/* An examiner is not a user of the portal. The link is the whole of their way
+   in, so the email says so: it is theirs, and not one to pass on. */
+export async function sendMockOralExaminerInvite({ examiner, label, date, url, dayId }) {
+  const firstName = String(examiner.name || '').split(' ')[0] || 'there';
+  const subject = `Your examiner room for the mock orals on ${oralDate(date)}`;
+  const lines = [
+    `You are Examiner ${examiner.number} for ${label ? `${label} on` : 'the mock orals on'} ${oralDate(date)}.`,
+    'The button below opens your room. Students wait in a waiting room, and you bring each one in when you are ready for them. Your marking sheet is beside the call.',
+    'It works in Chrome, Safari or Edge on a laptop. Nothing to install. Open it a few minutes early to check your camera and microphone.',
+    'This link is your own. Please do not pass it on.',
+  ];
+  return sendEmail({
+    to: examiner.email,
+    subject,
+    text: [`Hi ${firstName},`, '', ...lines.flatMap((line) => [line, '']), `Open my examiner room: ${url}`].join('\n'),
+    html: layout({
+      title: subject,
+      preheader: 'Your own link to your examiner room.',
+      body: paragraphsFrom(`Hi ${firstName},\n\n${lines.join('\n\n')}`),
+      buttonText: 'Open my examiner room',
+      buttonUrl: url,
+    }),
+    priority: 'transactional',
+    metadata: { type: 'mock_oral_examiner_invite', dayId, examiner: examiner.number },
+  });
+}
+
+/* The report, sent the moment the examiner submits it. The PDF is attached
+   where the email service can carry a file; either way the button opens the
+   same report from the student's own booking page. */
+export async function sendMockOralReport({ student, label, examiner, total, outOf, pdf, fileName, manageUrl, bookingId }) {
+  const firstName = String(student.name || '').split(' ')[0] || 'there';
+  const subject = 'Your mock oral report';
+  const percent = Math.round((total / outOf) * 100);
+  const canAttach = (await getEmailConfig()).provider !== 'ghl_webhook';
+  const lines = [
+    `Well done on your mock oral${label ? ` (${label})` : ''}. Your examiner, ${examiner}, has finished your report.`,
+    `Your mark: ${total} out of ${outOf} (${percent}%).`,
+    canAttach
+      ? 'The full report is attached, with your mark and feedback for each part of the oral.'
+      : 'The full report has your mark and feedback for each part of the oral.',
+  ];
+  return sendEmail({
+    to: student.email,
+    subject,
+    text: [`Hi ${firstName},`, '', ...lines.flatMap((line) => [line, '']),
+      ...(manageUrl ? [`See my report: ${manageUrl}`] : [])].join('\n'),
+    html: layout({
+      title: subject,
+      preheader: `${total} out of ${outOf}. Your marks and feedback for each part.`,
+      body: paragraphsFrom(`Hi ${firstName},\n\n${lines.join('\n\n')}`),
+      buttonText: manageUrl ? 'See my report' : '',
+      buttonUrl: manageUrl,
+    }),
+    attachments: canAttach ? [{ filename: fileName, content: pdf, contentType: 'application/pdf' }] : [],
+    priority: 'transactional',
+    metadata: { type: 'mock_oral_report', bookingId },
+  });
+}

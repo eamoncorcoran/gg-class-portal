@@ -167,6 +167,15 @@ services:
         sync: false
       - key: LIVE_ROOM_ENABLED
         value: "false"
+      # Mock oral rooms: the video is a LiveKit Cloud project. The three values
+      # are on the project's Settings > Keys page. Until all three are set the
+      # rooms cannot be switched on, and nothing else is affected.
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
 
