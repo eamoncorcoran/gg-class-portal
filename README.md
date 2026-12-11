@@ -280,6 +280,10 @@ which revokes every existing subscription. An administrator's feed carries every
 published deadline; a student's carries only their own outstanding work, and drops
 anything they have already handed in.
 
+### Holding the mock oral reminders
+
+The day-before and hour-before reminder emails for mock orals can be held for a while, for a day when they should not go. `PUT /api/mock-oral/admin/reminders` with `{ "hours": 12, "reason": "..." }` holds them (`hours: 0` lets them go again); `GET` the same path shows the state. While held nothing is claimed, so a reminder still due when the hold ends goes out then, unless its moment has passed. Nothing else is held; the general email pause under Settings is separate and holds everything.
+
 ### Video Students
 
 The students being filmed for the video series about joining the course. Open a conversation in Private messages and press **Add to Video Students**; the button then reads **Video student** and pressing it again takes them out. The **Video Students** filter beside All, Unread and Read shows only them, with a camera beside their name in the list. It is a mark of the teacher's own, stored as `users.video_student`; no student route reads it. Migration 071.

@@ -4061,7 +4061,7 @@ router.post('/messages/:studentId/video-student', asyncRoute(async (req, res) =>
   const id = z.string().uuid().safeParse(req.params.studentId);
   if (!id.success) return res.status(404).json({ error: 'There is no such student.' });
   const parsed = z.object({ on: z.boolean() }).safeParse(req.body || {});
-  if (!parsed.success) return res.status(400).json({ error: 'Say whether they are in or out.' });
+  if (!parsed.success) return res.status(400).json({ error: problemFrom(parsed.error, FIELD_NAMES, 'Say whether they are in or out.') });
   res.json(await setVideoStudent(id.data, parsed.data.on));
 }));
 

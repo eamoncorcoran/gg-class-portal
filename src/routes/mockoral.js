@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { audit } from '../audit.js';
 import { asyncRoute } from '../middleware.js';
 import { requireAdmin, requireAuth, requireStudent } from '../session.js';
+import { getSetting, setSetting } from '../settings.js';
 import {
   MAX_EXAMINERS, SLOTS_PER_EXAMINER, adminDay, adminOverview, book, bookedDayIds, cancel, createDay, dayCsv,
   deleteDay, emailDetails, publicBooking, publicView, setExaminer, studentView, updateDay,
@@ -112,6 +113,23 @@ router.post('/cancel', requireStudent, asyncRoute(async (req, res) => {
 
 router.get('/admin', requireAdmin, asyncRoute(async (req, res) => {
   res.json(await adminOverview());
+}));
+
+/* Holding the reminder emails (the day before and the hour before each oral)
+   for a while, for a day when they should not go: a mistake in the slots, a
+   day being rearranged, or simply not today. Nothing else is held. */
+router.get('/admin/reminders', requireAdmin, asyncRoute(async (_req, res) => {
+  const hold = await getSetting('mockOralReminderHold', {});
+  const until = hold?.until && new Date(hold.until).getTime() > Date.now() ? hold.until : null;
+  res.json({ held: Boolean(until), until, reason: until ? hold.reason || null : null });
+}));
+router.put('/admin/reminders', requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = z.object({ hours: z.coerce.number().min(0).max(168), reason: z.string().max(200).optional().default('') }).safeParse(req.body || {});
+  if (!parsed.success) return bad(res, 'Say how many hours to hold the reminders for, up to a week; 0 lets them go again.');
+  const until = parsed.data.hours > 0 ? new Date(Date.now() + parsed.data.hours * 3600 * 1000).toISOString() : null;
+  await setSetting('mockOralReminderHold', until ? { until, reason: parsed.data.reason } : {}, req.user.id);
+  await audit({ actorId: req.user.id, action: until ? 'mock_oral.reminders_held' : 'mock_oral.reminders_released', entityType: 'settings', entityId: 'mockOralReminderHold', metadata: { until }, ip: req.ip });
+  res.json({ held: Boolean(until), until, reason: until ? parsed.data.reason || null : null });
 }));
 
 router.post('/admin/days', requireAdmin, asyncRoute(async (req, res) => {

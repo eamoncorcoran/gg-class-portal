@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import { config } from './config.js';
 import { one, query, transaction } from './db.js';
 import { randomToken } from './security.js';
+import { getSetting } from './settings.js';
 import {
   sendMockOralCancelled, sendMockOralChanged, sendMockOralConfirmation,
   sendMockOralDetails, sendMockOralReminder,
@@ -762,6 +763,10 @@ export function reminderDue({ startsAt, createdAt, dayReminderFor, hourReminderF
    before it is sent, so two cycles can never send it twice, and handed back if
    the send fails or is held, so it is tried again while it is still due. */
 export async function runMockOralReminders(now = new Date()) {
+  /* Held by hand for a while ("not today"): nothing is claimed, so a reminder
+     still due when the hold ends goes out then, unless its moment has passed. */
+  const hold = await getSetting('mockOralReminderHold', {});
+  if (hold?.until && new Date(hold.until).getTime() > now.getTime()) return 0;
   const due = await query(
     `SELECT b.id, b.starts_at, b.created_at, b.day_reminder_for, b.hour_reminder_for, d.day_reminder_off
      FROM mock_oral_bookings b
