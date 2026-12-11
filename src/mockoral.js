@@ -10,9 +10,11 @@ import {
 
 /* Mock oral booking.
    ------------------------------------------------------------------
-   Every examiner works the same day: seventeen orals of twenty minutes, with
-   two breaks and lunch between them. The breaks are not orals, they have no
-   number, and so there is nothing for a student to book in one.
+   Every examiner works the same day: seventeen orals of twenty minutes, nine
+   to twenty past three, with a break at eleven and another at twenty past one
+   (since 12 December 2026; before that the day ran to 16:20 with a lunch hour).
+   The breaks are not orals, they have no number, and so there is nothing for a
+   student to book in one.
 
    A student picks a time. The portal gives them the lowest numbered examiner
    who is free then, so a time stays open until every examiner has it filled,
@@ -22,13 +24,11 @@ export const ORAL_MINUTES = 20;
 export const MAX_EXAMINERS = 40;
 
 const DAY_PLAN = [
-  { orals: 5, from: '09:00' },
-  { pause: 'Break', from: '10:40', minutes: 20 },
-  { orals: 5, from: '11:00' },
-  { pause: 'Lunch', from: '12:40', minutes: 60 },
+  { orals: 6, from: '09:00' },
+  { pause: 'Break', from: '11:00', minutes: 20 },
+  { orals: 6, from: '11:20' },
+  { pause: 'Break', from: '13:20', minutes: 20 },
   { orals: 5, from: '13:40' },
-  { pause: 'Break', from: '15:20', minutes: 20 },
-  { orals: 2, from: '15:40' },
 ];
 
 const toMinutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));

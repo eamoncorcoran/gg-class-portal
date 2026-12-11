@@ -28,13 +28,11 @@ test('the day is exactly the examiners\' schedule', () => {
     ? `${row.start}-${row.end} Oral ${row.slot}`
     : `${row.start}-${row.end} ${row.label}`));
   assert.deepEqual(day, [
-    '09:00-09:20 Oral 1', '09:20-09:40 Oral 2', '09:40-10:00 Oral 3', '10:00-10:20 Oral 4', '10:20-10:40 Oral 5',
-    '10:40-11:00 Break',
-    '11:00-11:20 Oral 6', '11:20-11:40 Oral 7', '11:40-12:00 Oral 8', '12:00-12:20 Oral 9', '12:20-12:40 Oral 10',
-    '12:40-13:40 Lunch',
-    '13:40-14:00 Oral 11', '14:00-14:20 Oral 12', '14:20-14:40 Oral 13', '14:40-15:00 Oral 14', '15:00-15:20 Oral 15',
-    '15:20-15:40 Break',
-    '15:40-16:00 Oral 16', '16:00-16:20 Oral 17',
+    '09:00-09:20 Oral 1', '09:20-09:40 Oral 2', '09:40-10:00 Oral 3', '10:00-10:20 Oral 4', '10:20-10:40 Oral 5', '10:40-11:00 Oral 6',
+    '11:00-11:20 Break',
+    '11:20-11:40 Oral 7', '11:40-12:00 Oral 8', '12:00-12:20 Oral 9', '12:20-12:40 Oral 10', '12:40-13:00 Oral 11', '13:00-13:20 Oral 12',
+    '13:20-13:40 Break',
+    '13:40-14:00 Oral 13', '14:00-14:20 Oral 14', '14:20-14:40 Oral 15', '14:40-15:00 Oral 16', '15:00-15:20 Oral 17',
   ]);
 });
 
@@ -43,7 +41,7 @@ test('nobody can book a break: a break is not a slot at all', () => {
   assert.equal(SLOTS_PER_EXAMINER, 17);
   assert.ok(SLOTS.every((slot) => slot.kind === 'oral'));
   const breakStarts = TIMETABLE.filter((row) => row.kind === 'break').map((row) => row.start);
-  assert.deepEqual(breakStarts, ['10:40', '12:40', '15:20']);
+  assert.deepEqual(breakStarts, ['11:00', '13:20']);
   for (const start of breakStarts) assert.ok(!SLOTS.some((slot) => slot.start === start), `${start} must not be bookable`);
   // A booking names a slot by number, and the number has to be one of the seventeen.
   assert.match(moduleSource, /if \(!SLOTS\[slot - 1\]\) fail\(400/);
@@ -77,8 +75,8 @@ test('a time stays open until every examiner has it filled', () => {
 test('an oral starts at Irish time, summer or winter', () => {
   assert.equal(slotStartsAt('2027-03-13', 1).toISOString(), '2027-03-13T09:00:00.000Z'); // winter time
   assert.equal(slotStartsAt('2027-04-10', 1).toISOString(), '2027-04-10T08:00:00.000Z'); // summer time
-  assert.equal(slotStartsAt('2027-03-13', 11).toISOString(), '2027-03-13T13:40:00.000Z');
-  assert.equal(slotStartsAt('2027-03-13', 17).toISOString(), '2027-03-13T16:00:00.000Z');
+  assert.equal(slotStartsAt('2027-03-13', 11).toISOString(), '2027-03-13T12:40:00.000Z');
+  assert.equal(slotStartsAt('2027-03-13', 17).toISOString(), '2027-03-13T15:00:00.000Z');
   assert.ok(validDate('2027-03-13'));
   assert.ok(!validDate('2027-02-30'));
   assert.ok(!validDate('13/03/2027'));
@@ -216,7 +214,7 @@ test('the feed draws a mock oral as the twenty minutes it runs, not as a deadlin
 
   const day = mockOralDayEvent({ id: 'd1', on_date: '2026-12-05', examiners: 3, booked: 14, booking_open: true, created_at: new Date('2026-11-10T10:00:00Z') });
   assert.equal(new Date(day.start).toISOString(), '2026-12-05T09:00:00.000Z');
-  assert.equal(new Date(day.due).toISOString(), '2026-12-05T16:20:00.000Z');
+  assert.equal(new Date(day.due).toISOString(), '2026-12-05T15:20:00.000Z');
   assert.match(day.description, /14 of 51 places booked with 3 examiners/);
 
   const ics = buildCalendar({ name: 'x', description: 'y', events: [mine, day] });
