@@ -56,7 +56,28 @@ net.setDefaultAutoSelectFamilyAttemptTimeout(3000);
 
 const app = express();
 
-if (config.isProduction) app.set('trust proxy', 1);
+if (config.isProduction) {
+  app.set('trust proxy', 1);
+  /* Who is really asking.
+     ------------------------------------------------------------------
+     The host puts two proxies in front of this server, so the address one hop
+     back is one of the host's own, drawn from a small pool. Every limit that
+     counts by address was therefore counting the whole school as a handful of
+     visitors, and a busy five minutes for everybody could shut out anybody.
+     The outer proxy names the real visitor in a header of its own, which it
+     overwrites on every request, so it cannot be forged from outside. */
+  let told = false;
+  app.use((req, _res, next) => {
+    const real = String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || '').trim();
+    if (!told) {
+      told = true;
+      const hops = String(req.headers['x-forwarded-for'] || '').split(',').filter((part) => part.trim()).length;
+      console.log(`Visitor address: ${net.isIP(real) ? 'named by the proxy' : 'NOT named by the proxy, counting by the last hop'} (${hops} forwarded hops)`);
+    }
+    if (net.isIP(real)) Object.defineProperty(req, 'ip', { value: real, configurable: true, enumerable: true });
+    next();
+  });
+}
 await fs.mkdir(config.uploadDir, { recursive: true });
 await fs.mkdir(config.privateUploadDir, { recursive: true });
 
@@ -226,7 +247,8 @@ app.use(pastQuestionsProxy());
 
 app.use(rateLimit({
   windowMs: 60 * 1000,
-  limit: 600,
+  // A whole class can sit behind one school address, each loading pages at once.
+  limit: 1500,
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => req.path === '/api/health',

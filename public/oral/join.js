@@ -116,22 +116,18 @@ async function start() {
     $('#closed-examiner').hidden = true;
     return show('closed');
   }
-  if (info.today) {
-    $('#title').textContent = info.today.label;
+  // Open at any time, not only on the day, so it can all be tried beforehand.
+  if (info.open) {
+    $('#title').textContent = info.open.label;
     $('#sub').hidden = false;
-    $('#sub').textContent = info.today.when;
-    document.title = `${info.today.label} | Gaeilgeoir Guides`;
+    $('#sub').textContent = info.open.when;
+    document.title = `${info.open.label} | Gaeilgeoir Guides`;
     return show('who');
   }
-  $('#closed-title').textContent = 'There are no mock orals today';
-  $('#closed-text').textContent = info.review
-    ? `Students: your feedback from ${info.review.label} is emailed to you at ${info.review.until}. Examiners: you can change your feedback sheets until then.`
-    : info.next
-      ? `${info.next.label} is on ${info.next.when}. Come back to this page on the day, a few minutes before your time.`
-      : 'Check your email for the date of your mock oral.';
-  // Before the day an examiner can open their room to try a camera, and the
-  // morning after they can come back to change a sheet.
-  $('#closed-examiner').hidden = !info.next && !info.review;
+  // Only when no mock oral day has been set up at all.
+  $('#closed-title').textContent = 'Mock orals';
+  $('#closed-text').textContent = 'The next mock oral has not been set up yet. Check your email for the date.';
+  $('#closed-examiner').hidden = true;
   show('closed');
 }
 

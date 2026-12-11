@@ -389,9 +389,7 @@ async function start(again = false) {
   $('#hello-note').hidden = !open;
   $('#hello-lead').textContent = open
     ? 'This is where your mock oral happens. Join the waiting room a few minutes before your time, and your examiner will bring you in.'
-    : hello.gate === 'early'
-      ? 'This is where your mock oral will happen. Come back to this page on the day, a few minutes before your time.'
-      : hello.gate === 'past'
+    : hello.gate === 'past'
         ? 'This mock oral day is over.'
         : 'The room for this mock oral is not open. Check your email for your details.';
   show('hello');

@@ -1,5 +1,5 @@
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { audit } from '../audit.js';
 import { asyncRoute } from '../middleware.js';
@@ -26,10 +26,17 @@ const key = z.string().regex(/^[A-Za-z0-9_-]{20,80}$/);
    reach only what is theirs: a student their own oral, an examiner their own
    room and the names of the people waiting. */
 
-/* Somebody trying keys. A whole class behind one school address makes a
-   handful of calls each, so this only ever stops a script. */
+/* A runaway page, or somebody trying keys. Counted for each link by itself,
+   never for an address: six examiners saving sheets and a waiting room full
+   of students must not be able to use up each other's allowance, whatever
+   address they appear to come from. A request with no well-formed link is
+   counted by address, and the limit on the whole site stops a script. */
 const roomLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false,
+  windowMs: 5 * 60 * 1000, limit: 1500, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => {
+    const link = [req.query.b, req.query.k].find((value) => key.safeParse(value).success);
+    return link ? `link:${link}` : ipKeyGenerator(req.ip || '');
+  },
   message: { error: 'Too many requests from this connection. Wait a minute and try again.' },
 });
 
@@ -180,7 +187,7 @@ const join = express.Router();
 
 /* A whole class can arrive from one school address in a few minutes. */
 const joinLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false,
+  windowMs: 5 * 60 * 1000, limit: 3000, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Too many requests from this connection. Wait a minute and try again.' },
 });
 /* Guesses at the examiners' code. Only wrong codes are counted, so six

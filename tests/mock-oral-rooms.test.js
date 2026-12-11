@@ -19,11 +19,12 @@ const routes = read('../src/routes/oralrooms.js');
 const migration = read('../migrations/072_mock_oral_rooms.sql');
 const server = read('../server.js');
 
-test('a student gets in on the day itself and no other', () => {
+test('a student gets in on the day and before it, and not once it is over', () => {
   const noon = new Date('2027-02-06T12:00:00Z');
   const day = (date, roomsOn = true) => ({ date, roomsOn });
   assert.equal(studentGate(day('2027-02-06'), noon), 'open');
-  assert.equal(studentGate(day('2027-02-07'), noon), 'early');
+  // Open before the day too: it can all be tried at any time.
+  assert.equal(studentGate(day('2027-02-07'), noon), 'open');
   assert.equal(studentGate(day('2027-02-05'), noon), 'past');
   assert.equal(studentGate(day('2027-02-06', false), noon), 'off');
   // The day is Ireland's day: just after midnight in Dublin in summer is still yesterday in UTC.
@@ -162,7 +163,7 @@ test('a student has no report to download: it is emailed to them', () => {
     assert.ok(!/download (my|your) report|\/report\?/i.test(read(file)), file);
   }
   assert.ok(!/hasReport/.test(read('../src/mockoral.js')));
-  assert.match(read('../public/oral/room.html'), /emailed to you tomorrow afternoon/);
+  assert.match(read('../public/oral/room.html'), /emailed to you at 3pm the day after the mock orals/);
 });
 
 test('one student, one room: the database decides, not the page', () => {

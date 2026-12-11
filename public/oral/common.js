@@ -15,13 +15,24 @@ export const ROOM = '/api/mock-oral/public/room';
 
 /** Call the server. Throws an Error carrying the server's own message. */
 export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
   let data = {};
-  try { data = await res.json(); } catch { /* not json */ }
+  /* While the site restarts, the host in front of it answers 502 with a page
+     of its own, for a minute or so at most. That is not an answer from the
+     site, so the request is asked again by itself before anybody is told. */
+  for (let attempt = 0; ; attempt += 1) {
+    res = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    data = {};
+    try { data = await res.json(); } catch { /* not json */ }
+    const restarting = [502, 503, 504].includes(res.status) && !data.error;
+    if (!restarting) break;
+    if (attempt >= 5) { data = { error: 'The site is restarting. Wait a minute and try again.' }; break; }
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
   if (!res.ok) {
     const err = new Error(data.error || 'Something went wrong. Please try again.');
     err.status = res.status;

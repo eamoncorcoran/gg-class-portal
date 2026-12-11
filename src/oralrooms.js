@@ -398,13 +398,11 @@ setInterval(() => {
 /* ------------------------------------------------------- who is asking */
 
 /* The door a student may come through: their own booking, on a day with
-   rooms, on the day itself. Before the day their link shows when to come back. */
+   rooms. It is open before the day as well as on it, so the whole thing can be
+   tried at any time; it shuts once the day is over. */
 export function studentGate(day, now = new Date()) {
   if (!day.roomsOn) return 'off';
-  const today = todayInIreland(now);
-  if (day.date > today) return 'early';
-  if (day.date < today) return 'past';
-  return 'open';
+  return day.date < todayInIreland(now) ? 'past' : 'open';
 }
 
 /* Somebody who has shown a key, as { role, dayId, id, ... }, or null. */
@@ -997,16 +995,21 @@ async function joinDays(now = new Date()) {
     `SELECT d.id, d.on_date, ${DAY_NUMBER} day_number FROM mock_oral_days d
      WHERE d.rooms_on=true AND d.on_date < $1::date ORDER BY d.on_date DESC LIMIT 1`, [today]);
   const review = before && now < reportSendsAt(before.on_date) ? shape(before) : null;
-  return first?.date === today ? { today: first, next: shape(rows.rows[1]), review } : { today: null, next: first, review };
+  const days = first?.date === today ? { today: first, next: shape(rows.rows[1]), review } : { today: null, next: first, review };
+  /* The link is evergreen: it always lets people in, to today's orals or else
+     to the next day's, at any time. */
+  return { ...days, open: days.today || days.next || review };
 }
 
 /* When a day's feedback goes, in words: "3pm on Sunday 13 December". */
 export const sendsAtWords = (onDate) => `3pm on ${dateWords(new Date(Date.parse(`${onDate}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10))}`;
 
 export async function joinInfo(now = new Date()) {
-  const { today, next, review } = await joinDays(now);
+  const { today, next, review, open } = await joinDays(now);
   const strip = (day) => (day ? { label: day.label, when: day.when } : null);
   return {
+    // The day the link lets everybody into now.
+    open: strip(open),
     today: strip(today),
     next: strip(next),
     // Yesterday's orals, while an examiner can still change a sheet.
@@ -1018,12 +1021,18 @@ export async function joinInfo(now = new Date()) {
 
 /* A student at the shared link: their own waiting room link, for today. */
 export async function joinAsStudent({ name, email }, now = new Date()) {
-  const { today, next } = await joinDays(now);
-  if (!today) {
-    fail(409, next
-      ? `There are no mock orals today. ${next.label} is on ${next.when}. Come back to this page on the day.`
-      : 'There are no mock orals today.');
+  const days = await joinDays(now);
+  /* The morning after a day, somebody who sat it is taken back to their own
+     page for that day (the survey, and when the feedback comes), and is not
+     added to the next mock as a stranger. */
+  if (!days.today && days.review) {
+    const sat = await dayFor(days.review.id, { fresh: true });
+    const theirs = matchBooking(sat.bookings, { name, email });
+    const row = theirs && await one("SELECT manage_token FROM mock_oral_bookings WHERE id=$1 AND status='booked'", [theirs.id]);
+    if (row?.manage_token) return { token: row.manage_token, walkIn: false, bookingId: theirs.id, dayId: days.review.id };
   }
+  const today = days.today || days.next;
+  if (!today) fail(409, 'There is no mock oral to join yet. Check your email for the date.');
   const day = await dayFor(today.id, { fresh: true });
   let booking = matchBooking(day.bookings, { name, email });
   let walkIn = false;
@@ -1038,7 +1047,7 @@ export async function joinAsStudent({ name, email }, now = new Date()) {
       } catch (error) {
         if (error.status === 409 && /just taken/.test(error.message)) continue;
         if (error.status === 409 && /Every place/.test(error.message)) {
-          fail(409, 'Every place today is taken, so you could not be added. Send your teacher a message.');
+          fail(409, 'Every place is taken, so you could not be added. Send your teacher a message.');
         }
         throw error;
       }
