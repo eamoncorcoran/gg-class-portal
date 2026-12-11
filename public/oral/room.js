@@ -278,7 +278,7 @@ function onState(s) {
   }
 }
 
-/* Nothing to download here: the feedback is emailed the day after. What is
+/* Nothing to download here: the feedback is emailed on the Monday after. What is
    here is the exit survey, until it has been answered. */
 let surveySent = false;
 function showDone(surveyDone) {

@@ -86,12 +86,20 @@ export function slotStartsAt(onDate, slot) {
   return DateTime.fromISO(`${onDate}T${info.start}`, { zone: ORAL_ZONE }).toJSDate();
 }
 
-/* When a day's feedback goes out to its students: three in the afternoon, in
-   Ireland, on the day after the orals. Until then an examiner can change what
-   they wrote. */
-export const REPORT_HOUR = 15;
+/* When a day's feedback goes out to its students: four in the afternoon, in
+   Ireland, on the Monday after the orals (a week on, were a day ever held on
+   a Monday). Until then an examiner can change what they wrote. */
+export const REPORT_HOUR = 16;
+function reportMoment(onDate) {
+  const day = DateTime.fromISO(`${onDate}T${String(REPORT_HOUR).padStart(2, '0')}:00`, { zone: ORAL_ZONE });
+  return day.plus({ days: ((8 - day.weekday) % 7) || 7 });
+}
 export function reportSendsAt(onDate) {
-  return DateTime.fromISO(`${onDate}T${String(REPORT_HOUR).padStart(2, '0')}:00`, { zone: ORAL_ZONE }).plus({ days: 1 }).toJSDate();
+  return reportMoment(onDate).toJSDate();
+}
+/* The date it goes on, as 2026-12-14. */
+export function reportSendsOn(onDate) {
+  return reportMoment(onDate).toISODate();
 }
 
 export function todayInIreland(now = new Date()) {

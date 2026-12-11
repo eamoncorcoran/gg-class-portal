@@ -44,7 +44,7 @@ async function act(path, body) {
 const sendsWords = () => {
   const at = new Date(state.sendsAt);
   const day = new Intl.DateTimeFormat('en-IE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin' }).format(at);
-  return `3pm on ${day.replace(',', '')}`;
+  return `4pm on ${day.replace(',', '')}`;
 };
 
 const chat = makeChat({
@@ -153,7 +153,7 @@ function draw() {
         <div class="avatar">${esc(initials(w.name))}</div>
         <div class="who">
           <div class="name">${esc(w.name)}</div>
-          <div class="meta">${esc(w.start)} · ${w.mine ? '<b class="mine">Booked with you</b>' : `Examiner ${w.bookedWith}`} · ${w.online ? `here ${since(w.arrivedAt)}` : 'connection lost'}</div>
+          <div class="meta">${esc(w.start)} · ${w.online ? `here ${since(w.arrivedAt)}` : 'connection lost'}</div>
         </div>
         <button class="btn primary small" data-admit="${esc(w.id)}" ${why || !w.online || busy ? 'disabled' : ''} ${why ? `title="${why}"` : ''}>Admit</button>
       </div>`).join('') || (over ? '' : `<div class="empty">Nobody is waiting.<br>${state.toCome ? `${state.toCome} still to come today. They appear here as they arrive.` : 'Everybody booked for today has been seen.'}</div>`));

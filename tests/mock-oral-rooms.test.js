@@ -101,18 +101,21 @@ test('the report is a PDF named for the student, whatever is written on the shee
   assert.ok(heavy.length > bare.length);
 });
 
-/* Feedback is not sent as the examiner hands it in. It goes by itself at three
-   the next afternoon, and can be changed until it does. */
+/* Feedback is not sent as the examiner hands it in. It goes by itself at four
+   on the Monday afternoon after, and can be changed until it does. */
 
-test('feedback goes at three in the afternoon, Irish time, on the day after the oral', () => {
-  // Winter: Ireland is on UTC.
-  assert.equal(reportSendsAt('2026-12-12').toISOString(), '2026-12-13T15:00:00.000Z');
-  // Summer: three o'clock in Dublin is two o'clock UTC.
-  assert.equal(reportSendsAt('2027-06-12').toISOString(), '2027-06-13T14:00:00.000Z');
+test('feedback goes at four in the afternoon, Irish time, on the Monday after the oral', () => {
+  // Winter: Ireland is on UTC. Mock 1 is a Saturday.
+  assert.equal(reportSendsAt('2026-12-12').toISOString(), '2026-12-14T16:00:00.000Z');
+  // Summer: four o'clock in Dublin is three o'clock UTC.
+  assert.equal(reportSendsAt('2027-06-12').toISOString(), '2027-06-14T15:00:00.000Z');
   // Over the clock change (the last Sunday of March 2027 is the 28th).
-  assert.equal(reportSendsAt('2027-03-27').toISOString(), '2027-03-28T14:00:00.000Z');
-  assert.equal(sendsAtWords('2026-12-12'), '3pm on Sunday 13 December');
-  assert.equal(sendsAtWords('2026-12-31'), '3pm on Friday 1 January');
+  assert.equal(reportSendsAt('2027-03-27').toISOString(), '2027-03-29T15:00:00.000Z');
+  // A Sunday goes the next day; a Monday waits for the Monday after, never the same afternoon.
+  assert.equal(reportSendsAt('2026-12-13').toISOString(), '2026-12-14T16:00:00.000Z');
+  assert.equal(reportSendsAt('2026-12-14').toISOString(), '2026-12-21T16:00:00.000Z');
+  assert.equal(sendsAtWords('2026-12-12'), '4pm on Monday 14 December');
+  assert.equal(sendsAtWords('2026-12-31'), '4pm on Monday 4 January');
 });
 
 test('handing a sheet in emails nothing: only the scheduler and the teacher send', () => {
@@ -163,7 +166,7 @@ test('a student has no report to download: it is emailed to them', () => {
     assert.ok(!/download (my|your) report|\/report\?/i.test(read(file)), file);
   }
   assert.ok(!/hasReport/.test(read('../src/mockoral.js')));
-  assert.match(read('../public/oral/room.html'), /emailed to you at 3pm the day after the mock orals/);
+  assert.match(read('../public/oral/room.html'), /emailed to you on Monday at 4pm/);
 });
 
 test('one student, one room: the database decides, not the page', () => {
@@ -240,7 +243,7 @@ test('the shared link is open to anybody, its code is a setting, and guesses are
   assert.match(server, /app\.get\('\/mock-oral\/join', oralPage\('join\.html'\)\)/);
   // The code is read from the environment and compared in constant time.
   assert.match(read('../src/config.js'), /mockOralExaminerCode: \(process\.env\.MOCK_ORAL_EXAMINER_CODE \|\| ''\)\.trim\(\)/);
-  assert.match(rooms, /safeEqual\(String\(code \|\| ''\)\.trim\(\), config\.mockOralExaminerCode\)/);
+  assert.match(rooms, /safeEqual\(String\(code \|\| ''\)\.trim\(\), want\)/);
   // Both examiner calls check the code and sit behind the limiter that counts wrong ones.
   assert.match(routes, /join\.post\('\/examiner', codeLimiter, examinerCode,/);
   assert.match(routes, /join\.post\('\/examiner\/room', codeLimiter, examinerCode,/);

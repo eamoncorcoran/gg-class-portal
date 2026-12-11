@@ -40,7 +40,7 @@ function roomStatus(r) {
 
 const editing = () => document.activeElement?.closest?.('#examiners .input');
 
-const sendsWords = () => `3pm on ${new Intl.DateTimeFormat('en-IE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin' }).format(new Date(state.sendsAt)).replace(',', '')}`;
+const sendsWords = () => `4pm on ${new Intl.DateTimeFormat('en-IE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin' }).format(new Date(state.sendsAt)).replace(',', '')}`;
 
 function draw() {
   if (!state) return;
@@ -50,7 +50,7 @@ function draw() {
 
   $('#on-title').textContent = state.roomsOn ? 'Rooms are on for this day' : "Hold this day's orals in the portal";
   $('#on-text').textContent = state.roomsOn
-    ? 'Students join from their own link and wait in the waiting room. Examiners bring them in and fill in their feedback sheet. Every sheet is emailed to its student at 3pm the next day, by itself.'
+    ? 'Students join from their own link and wait in the waiting room. Examiners bring them in and fill in their feedback sheet. Every sheet is emailed to its student at 4pm on the Monday after, by itself.'
     : 'Students join from their own link, wait in a waiting room, and each examiner brings them in. No Zoom links needed.';
   const button = $('#on-btn');
   button.textContent = state.roomsOn ? 'Switch rooms off' : 'Switch rooms on';

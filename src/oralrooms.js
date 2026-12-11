@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { getSetting, setSetting } from './settings.js';
 import { one, query } from './db.js';
 import { randomToken, safeEqual } from './security.js';
-import { DAY_NUMBER, SLOTS, mockLabel, reportSendsAt, roomUrl, slotStartsAt, todayInIreland } from './mockoral.js';
+import { DAY_NUMBER, SLOTS, mockLabel, reportSendsAt, reportSendsOn, roomUrl, slotStartsAt, todayInIreland } from './mockoral.js';
 import {
   SECTIONS, TOTAL_MARKS, buildReportPdf, cleanMarks, marksTotal, missingScores, reportFileName,
 } from './oralreport.js';
@@ -227,13 +227,13 @@ function studentView(day, live, bookingId) {
   };
 }
 
-/* An examiner's own students first, then everybody else, each in the order
-   they are due. Anybody may be admitted by anybody; this only decides who is
-   at the top of whose list. */
-function waitingFor(waiting, number) {
+/* Every examiner sees the same waiting room: everybody who is waiting, in the
+   order they are due. Anybody may be admitted by anybody; each examiner has
+   their own list of who they are to see, and nothing here matches the two. */
+function waitingFor(waiting) {
   return waiting
-    .map((entry) => ({ ...entry, mine: entry.bookedWith === number }))
-    .sort((a, b) => Number(b.mine) - Number(a.mine) || a.slot - b.slot || a.arrivedAt - b.arrivedAt);
+    .map(({ bookedWith, ...entry }) => entry)
+    .sort((a, b) => a.slot - b.slot || a.arrivedAt - b.arrivedAt);
 }
 
 function examinerView(day, live, number) {
@@ -259,7 +259,7 @@ function examinerView(day, live, number) {
         sraith: current.room_status === 'in_exam' ? sraithFor(current.room_sraith)?.key || '' : '',
       } : null,
     },
-    waiting: waitingFor(waiting, number),
+    waiting: waitingFor(waiting),
     rooms: others,
     // Booked for today and neither examined nor in a room: how much of the day is left.
     toCome: day.bookings.filter((booking) => booking.room_status === '').length,
@@ -610,8 +610,8 @@ async function emailReport(dayId, bookingId) {
 
 /* The day's feedback, going out by itself.
    ------------------------------------------------------------------
-   Run from the reminder scheduler every few minutes. Once three o'clock on
-   the day after the orals has come, every sheet that was handed in is emailed
+   Run from the reminder scheduler every few minutes. Once four o'clock on
+   the Monday after the orals has come, every sheet that was handed in is emailed
    to its student, and nobody has to press anything.
 
    A sheet is claimed before it is sent (report_sending_at), so two cycles can
@@ -1016,8 +1016,8 @@ async function joinDays(now = new Date()) {
   return { ...days, open: days.today || days.next || review };
 }
 
-/* When a day's feedback goes, in words: "3pm on Sunday 13 December". */
-export const sendsAtWords = (onDate) => `3pm on ${dateWords(new Date(Date.parse(`${onDate}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10))}`;
+/* When a day's feedback goes, in words: "4pm on Monday 14 December". */
+export const sendsAtWords = (onDate) => `4pm on ${dateWords(reportSendsOn(onDate))}`;
 
 export async function joinInfo(now = new Date()) {
   const { today, next, review, open } = await joinDays(now);

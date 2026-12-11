@@ -835,7 +835,7 @@ export async function sendMockOralTimeCheck({ student, oral }) {
       `1. Open your link a few minutes before your time. If you lose it, go to ${config.appUrl}/mock-oral/join and type your name and the email you booked with.`,
       '2. You land in the waiting room. Practice questions appear while you wait.',
       '3. Your examiner brings you into the call when they are ready. Have your camera and microphone on and be somewhere quiet.',
-      '4. The oral is about 8 minutes, sraith pictiúr then comhrá, with 2 to 3 minutes of feedback after. Written feedback is emailed to you at 3pm the next day.',
+      '4. The oral is about 8 minutes, sraith pictiúr then comhrá, with 2 to 3 minutes of feedback after. Written feedback is emailed to you on Monday at 4pm.',
       'If you cannot make it, cancel with the button below so somebody else can have the place.',
     ],
     buttonText: 'View or cancel my booking',
