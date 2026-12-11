@@ -8,6 +8,7 @@ import { makeChat } from '/oral/chat.js';
 const views = ['hello', 'waiting', 'exam', 'done', 'left'];
 function show(name) {
   for (const v of views) $(`#view-${v}`).hidden = v !== name;
+  if (name === 'waiting') startQuestions(); else stopQuestions();
   // the exam fills the whole window, like a call; everything else is a simple page
   document.body.className = name === 'exam' ? 'call-page student' : '';
   $('#live').hidden = name !== 'exam';
@@ -91,6 +92,44 @@ function stopPreview() {
   preview.tried = false;
   $('#preview').srcObject = null;
   $('#meter').style.width = '0';
+}
+
+/* ---- something to think about while waiting ------------------------ */
+
+/* Questions an examiner may well ask, shown one at a time with the English
+   underneath. They only turn while the waiting room is on screen. */
+const QUESTIONS = [
+  ['Inis dom fút féin', 'Tell me about yourself'],
+  ['Cá bhfuil tú i do chónaí?', 'Where do you live?'],
+  ['Cén saghas áiseanna atá ann?', 'What kind of facilities are there?'],
+  ['An dtaitníonn do cheantar leat?', 'Do you like your area?'],
+  ['Cén post atá agat?', 'What job do you have?'],
+  ['Inis dom faoi do ghnáthlá oibre', 'Tell me about your typical working day'],
+];
+const QUESTION_MS = 7000;
+const think = { at: -1, timer: 0 };
+
+function showQuestion(index) {
+  think.at = index % QUESTIONS.length;
+  const [ga, en] = QUESTIONS[think.at];
+  const box = $('#think');
+  box.classList.remove('in');
+  void box.offsetWidth; // start the fade again
+  $('#think-ga').textContent = ga;
+  $('#think-en').textContent = `(${en})`;
+  box.classList.add('in');
+  $('#think-dots').innerHTML = QUESTIONS.map((_, i) => `<i class="${i === think.at ? 'on' : ''}"></i>`).join('');
+}
+
+function startQuestions() {
+  if (think.timer) return;
+  showQuestion(think.at + 1);
+  think.timer = setInterval(() => showQuestion(think.at + 1), QUESTION_MS);
+}
+
+function stopQuestions() {
+  clearInterval(think.timer);
+  think.timer = 0;
 }
 
 /* ---- the exam ------------------------------------------------------ */

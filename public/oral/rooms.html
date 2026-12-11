@@ -38,8 +38,17 @@
 
     <div id="when-on" hidden>
       <section class="card">
+        <div class="card-head"><h2>One link for everybody</h2><span class="pill" id="video-check" hidden></span></div>
+        <p class="muted small">Send this to students and examiners. It asks who they are: a student types their name and email and goes into the waiting room, and an examiner types the examiners' code and picks a room. It works on the day with nobody switching anything on.</p>
+        <div class="linkbox" style="margin-top:10px">
+          <code id="join-link"></code>
+          <button class="btn" id="join-copy" type="button">Copy link</button>
+        </div>
+      </section>
+
+      <section class="card">
         <div class="card-head"><span class="step">1</span><h2>Your examiners</h2><span class="pill" id="ex-count"></span></div>
-        <p class="muted small">Each examiner gets their own private link to their room. Add a name and an email, then send the invitations.</p>
+        <p class="muted small">Optional. Examiners can come in on the link above. Each also has a private link to their own room: add a name and an email here to send it.</p>
         <div id="examiners" style="margin-top:10px"></div>
         <div class="add-row"><button class="btn primary" id="invite-all" type="button">Email every examiner their link</button><span class="muted small" id="invite-note"></span></div>
       </section>

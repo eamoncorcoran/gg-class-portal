@@ -5,9 +5,10 @@ import { audit } from '../audit.js';
 import { asyncRoute } from '../middleware.js';
 import { requireAdmin, requireAuth } from '../session.js';
 import {
-  addWalkIn, adminState, adminStream, admit, endOral, examinerArrival, inviteExaminers, openStream, reportPdf, resendReport,
+  addWalkIn, adminState, adminStream, admit, endOral, examinerArrival, examinerCodeOk, examinerCodeSet, inviteExaminers,
+  joinAsExaminer, joinAsStudent, joinExaminerRooms, joinInfo, openStream, reportPdf, resendReport,
   saveMarks, say, sendBack, setExaminerContact, setExaminerName, setRoomsOn, studentArrival, studentReport,
-  submitMarks, videoPass, whoIs,
+  submitMarks, videoCheck, videoPass, whoIs,
 } from '../oralrooms.js';
 
 /* Mock oral rooms: what the three pages ask for.
@@ -131,12 +132,79 @@ function sendPdf(res, { pdf, fileName }, inline = false) {
 
 router.use('/public/room', room);
 
+/* ------------------------------------------------------- the shared link */
+
+/* /mock-oral/join: one link for a whole day. A student types a name and an
+   email and is sent to their own waiting room; an examiner types the
+   examiners' code and picks a room. What each is handed is the private link
+   they would have been emailed. */
+const join = express.Router();
+
+/* A whole class can arrive from one school address in a few minutes. */
+const joinLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many requests from this connection. Wait a minute and try again.' },
+});
+/* Guesses at the examiners' code. Only wrong codes are counted, so six
+   examiners coming in and out all day never meet this. */
+const codeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode !== 403,
+  message: { error: 'Too many wrong codes from this connection. Wait ten minutes and try again.' },
+});
+join.use(joinLimiter);
+
+join.get('/', asyncRoute(async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await joinInfo());
+}));
+
+join.post('/student', asyncRoute(async (req, res) => {
+  const parsed = z.object({
+    name: z.string().trim().min(3).max(80).regex(/\S\s+\S/),
+    email: z.string().trim().toLowerCase().email().max(200),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Enter your full name, first name and surname, and check your email address.' });
+  const joined = await joinAsStudent(parsed.data);
+  if (joined.walkIn) {
+    await audit({ actorId: null, action: 'mock_oral.walk_in_self', entityType: 'mock_oral_day', entityId: joined.dayId,
+      metadata: { name: parsed.data.name }, ip: req.ip });
+  }
+  res.json({ link: `/mock-oral/room?b=${joined.token}`, token: joined.token });
+}));
+
+const examinerCode = (req, res, next) => {
+  if (!examinerCodeSet()) return res.status(503).json({ error: 'The examiners\' code is not set up yet. Use the link in your invitation email.' });
+  if (!examinerCodeOk(req.body?.code)) return res.status(403).json({ error: 'That code is not right. Check it and try again.' });
+  next();
+};
+
+join.post('/examiner', codeLimiter, examinerCode, asyncRoute(async (_req, res) => {
+  res.json(await joinExaminerRooms());
+}));
+
+join.post('/examiner/room', codeLimiter, examinerCode, asyncRoute(async (req, res) => {
+  const parsed = z.object({ number: z.number().int().min(1).max(40) }).safeParse({ number: req.body?.number });
+  if (!parsed.success) return res.status(400).json({ error: 'Pick a room.' });
+  const joined = await joinAsExaminer(parsed.data);
+  await audit({ actorId: null, action: 'mock_oral.examiner_joined', entityType: 'mock_oral_day', entityId: joined.dayId,
+    metadata: { examiner: joined.number }, ip: req.ip });
+  res.json({ link: `/mock-oral/examiner?k=${joined.key}` });
+}));
+
+router.use('/public/join', join);
+
 /* ------------------------------------------------------------ the teacher */
 
 const admin = express.Router();
 admin.use(requireAuth, requireAdmin);
 admin.param('id', (req, res, next, value) => (uuid.safeParse(value).success
   ? next() : res.status(404).json({ error: 'That mock oral day is no longer there.' })));
+
+/* Is the video service answering with the keys this server holds? */
+admin.get('/video-check', asyncRoute(async (_req, res) => {
+  res.json(await videoCheck());
+}));
 
 admin.get('/:id', asyncRoute(async (req, res) => {
   res.json(await adminState(req.params.id));

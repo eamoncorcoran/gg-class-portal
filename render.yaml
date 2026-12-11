@@ -176,6 +176,10 @@ services:
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
+      # The code examiners type on the shared link, /mock-oral/join, to reach
+      # their rooms. Unset, examiners use the private link in their invitation.
+      - key: MOCK_ORAL_EXAMINER_CODE
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
 

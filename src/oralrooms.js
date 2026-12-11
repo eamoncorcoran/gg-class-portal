@@ -1,7 +1,7 @@
 import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { config } from './config.js';
 import { one, query } from './db.js';
-import { randomToken } from './security.js';
+import { randomToken, safeEqual } from './security.js';
 import { DAY_NUMBER, SLOTS, mockLabel, roomUrl, slotStartsAt, todayInIreland } from './mockoral.js';
 import {
   SECTIONS, TOTAL_MARKS, buildReportPdf, cleanMarks, marksTotal, missingScores, reportFileName,
@@ -676,7 +676,7 @@ export async function addWalkIn({ dayId, name, email, actor }) {
     throw error;
   }
   changed(dayId);
-  return { name, link: roomUrl(token), start: SLOTS[seat.slot - 1].start, examiner: seat.examiner };
+  return { name, link: roomUrl(token), token, start: SLOTS[seat.slot - 1].start, examiner: seat.examiner };
 }
 
 /* Each examiner is emailed their own link. One number sends to that examiner;
@@ -712,4 +712,175 @@ export async function resendReport({ dayId, bookingId }) {
   const emailed = await emailReport(dayId, bookingId);
   changed(dayId);
   return { emailed };
+}
+
+/* ------------------------------------------------------- the shared link */
+
+/* One link for everybody, /mock-oral/join, for a day that has to run by
+   itself. It asks whether you are a student or an examiner and sends each to
+   the page they would have reached from their own private link:
+
+     a student   gives their name and email. They are matched to their booking
+                 for today, and somebody with no booking is given a place, so
+                 nobody is ever left outside with nobody to ask.
+     an examiner gives the examiners' code and picks their room.
+
+   Nothing new is trusted with anything: what comes back is the same private
+   link the emails carry, and the pages behind it are unchanged. */
+
+const dateWords = (date) => new Intl.DateTimeFormat('en-IE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+  .format(new Date(`${date}T12:00:00Z`)).replace(',', '');
+
+/* How a name is compared: without accents, capitals, punctuation or spare
+   spaces, so "Seán  O'Brien" and "sean o brien" are one person. */
+export function plainName(name) {
+  return String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/* Which of a day's bookings is this person's, or null. The email decides. A
+   name only counts when exactly one booking has it, so two students who share
+   a name are never handed each other's oral. A booking that is not finished
+   is preferred to one that is. */
+export function matchBooking(bookings, { name, email }) {
+  const open = (list) => list.find((booking) => booking.room_status !== 'done') || list[0] || null;
+  const typed = String(email || '').trim().toLowerCase();
+  const byEmail = typed ? bookings.filter((booking) => (booking.email || '').toLowerCase() === typed) : [];
+  if (byEmail.length) return open(byEmail);
+  const plain = plainName(name);
+  const byName = plain ? bookings.filter((booking) => plainName(booking.name) === plain) : [];
+  return byName.length === 1 ? byName[0] : null;
+}
+
+export const examinerCodeSet = () => config.mockOralExaminerCode.length >= 4;
+export function examinerCodeOk(code) {
+  return examinerCodeSet() && safeEqual(String(code || '').trim(), config.mockOralExaminerCode);
+}
+
+/* Today's mock oral day with rooms, and the next one after it. */
+async function joinDays(now = new Date()) {
+  const rows = await query(
+    `SELECT d.id, d.on_date, ${DAY_NUMBER} day_number FROM mock_oral_days d
+     WHERE d.rooms_on=true AND d.on_date >= $1::date ORDER BY d.on_date LIMIT 2`, [todayInIreland(now)]);
+  const today = todayInIreland(now);
+  const shape = (row) => (row ? { id: row.id, date: row.on_date, label: mockLabel(row.day_number), when: dateWords(row.on_date) } : null);
+  const first = shape(rows.rows[0]);
+  return first?.date === today ? { today: first, next: shape(rows.rows[1]) } : { today: null, next: first };
+}
+
+/* What the shared page shows before anybody has typed anything. */
+export async function joinInfo(now = new Date()) {
+  const { today, next } = await joinDays(now);
+  const strip = (day) => (day ? { label: day.label, when: day.when } : null);
+  return { today: strip(today), next: strip(next), examinerCode: examinerCodeSet(), videoReady: livekitReady() };
+}
+
+/* A student at the shared link: their own waiting room link, for today. */
+export async function joinAsStudent({ name, email }, now = new Date()) {
+  const { today, next } = await joinDays(now);
+  if (!today) {
+    fail(409, next
+      ? `There are no mock orals today. ${next.label} is on ${next.when}. Come back to this page on the day.`
+      : 'There are no mock orals today.');
+  }
+  const day = await dayFor(today.id, { fresh: true });
+  let booking = matchBooking(day.bookings, { name, email });
+  let walkIn = false;
+  let token = '';
+  if (!booking) {
+    /* Two people arriving in the same second can be offered the same free
+       place; the second simply asks again. */
+    let added = null;
+    for (let attempt = 0; attempt < 4 && !added; attempt += 1) {
+      try {
+        added = await addWalkIn({ dayId: today.id, name, email, actor: null });
+      } catch (error) {
+        if (error.status === 409 && /just taken/.test(error.message)) continue;
+        if (error.status === 409 && /Every place/.test(error.message)) {
+          fail(409, 'Every place today is taken, so you could not be added. Send your teacher a message.');
+        }
+        throw error;
+      }
+    }
+    if (!added) fail(503, 'Could not add you just now. Try again.');
+    token = added.token;
+    walkIn = true;
+  } else {
+    /* Every booking made on the booking page has a token. One made for a
+       student by the teacher may not, and is given one now. */
+    const row = await one(
+      `UPDATE mock_oral_bookings SET manage_token=COALESCE(manage_token, $2) WHERE id=$1 RETURNING manage_token`,
+      [booking.id, randomToken(24)]);
+    token = row.manage_token;
+  }
+  return { token, walkIn, bookingId: booking?.id || null, dayId: today.id };
+}
+
+/* A room somebody has just been sent to is held for twenty seconds, so two examiners
+   picking at the same moment cannot both be sent into it. Once their page is
+   open, the room shows as open for as long as it stays open. */
+const HOLD_MS = 20 * 1000;
+const held = new Map();
+const holdKey = (dayId, number) => `${dayId}:${number}`;
+
+async function examinerDay(now) {
+  const { today, next } = await joinDays(now);
+  const chosen = today || next;
+  if (!chosen) fail(409, 'There is no mock oral day coming up with rooms switched on.');
+  const day = await dayFor(chosen.id, { fresh: true });
+  return { chosen, day, isToday: Boolean(today) };
+}
+
+/* The rooms of the day an examiner is working: today's, or before the day the
+   next one, so a camera can be tried the evening before. */
+export async function joinExaminerRooms(now = new Date()) {
+  const { chosen, day, isToday } = await examinerDay(now);
+  const live = liveDay(chosen.id);
+  const { rooms } = pictureOf(day, live);
+  return {
+    label: chosen.label,
+    when: chosen.when,
+    isToday,
+    rooms: rooms.map((room) => ({
+      number: room.number,
+      name: room.name,
+      inUse: room.online || (held.get(holdKey(chosen.id, room.number)) || 0) > Date.now(),
+    })),
+  };
+}
+
+/* An examiner has picked a room: the private link to it. A room that is open
+   on somebody's screen is refused, because two people in one room on the same
+   link would throw each other out of the video. */
+export async function joinAsExaminer({ number }, now = new Date()) {
+  const { chosen, day } = await examinerDay(now);
+  const row = day.examiners.get(number);
+  if (!row?.room_key) fail(400, 'That room is not in use on this day. Pick another.');
+  const live = liveDay(chosen.id);
+  if (isOnline(live, examinerId(number))) {
+    fail(409, `${row.name || 'Another examiner'} has Room ${number} open at the moment. Pick another room.`);
+  }
+  if ((held.get(holdKey(chosen.id, number)) || 0) > Date.now()) {
+    fail(409, `Room ${number} was picked a moment ago. If that was you, wait a few seconds and pick it again. If not, pick another room.`);
+  }
+  held.set(holdKey(chosen.id, number), Date.now() + HOLD_MS);
+  return { key: row.room_key, number, dayId: chosen.id };
+}
+
+/* Is the video service answering, with the keys this server holds? Asked by
+   the teacher's page; the answer says what is wrong in words. */
+export async function videoCheck() {
+  if (!livekitReady()) return { ok: false, error: 'The three LIVEKIT settings are not all set.' };
+  let timer;
+  try {
+    const rooms = await Promise.race([
+      livekit().listRooms(),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('The video service did not answer in 8 seconds.')), 8000); }),
+    ]);
+    return { ok: true, openRooms: rooms.length };
+  } catch (error) {
+    return { ok: false, error: error.message || 'The video service refused the keys.' };
+  } finally {
+    clearTimeout(timer);
+  }
 }

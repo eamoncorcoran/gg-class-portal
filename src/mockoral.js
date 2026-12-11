@@ -760,6 +760,8 @@ export async function runMockOralReminders(now = new Date()) {
      FROM mock_oral_bookings b
      LEFT JOIN users u ON u.id=b.student_id
      WHERE b.status='booked' AND b.starts_at > $1 AND b.starts_at <= $1::timestamptz + interval '24 hours'
+       -- Somebody an examiner has already brought in, early, has no use for "your oral starts in an hour".
+       AND b.room_status=''
        -- Somebody with no portal account is reminded; a student who has left is not.
        AND (b.student_id IS NULL OR (u.active=true AND u.withdrawn_at IS NULL))`,
     [now]);

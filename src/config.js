@@ -53,6 +53,10 @@ export const config = Object.freeze({
     apiKey: process.env.LIVEKIT_API_KEY || '',
     apiSecret: process.env.LIVEKIT_API_SECRET || '',
   },
+  /* The code examiners type on the shared mock oral link to reach their rooms.
+     It is a setting, never in the code: this repository is public. Unset,
+     examiners can only come in by the private link in their invitation. */
+  mockOralExaminerCode: (process.env.MOCK_ORAL_EXAMINER_CODE || '').trim(),
   uploadDir: path.resolve(process.env.UPLOAD_DIR || './uploads'),
   /* Student work and teacher voice notes never go in uploadDir, because that
      directory is served publicly for assignment resources. They live here and

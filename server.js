@@ -411,6 +411,8 @@ const oralPage = (file) => (_req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.type('html').send(fsSync.readFileSync(path.join(publicDir, 'oral', file), 'utf8'));
 };
+/*   /mock-oral/join                 the shared link: a student or an examiner, sent on to one of the two above */
+app.get('/mock-oral/join', oralPage('join.html'));
 app.get('/mock-oral/room', oralPage('room.html'));
 app.get('/mock-oral/examiner', oralPage('examiner.html'));
 app.get('/mock-oral/rooms/:dayId', (req, res, next) => {

@@ -204,6 +204,22 @@ select.input{appearance:auto}
 .pulse{width:12px;height:12px;border-radius:50%;background:var(--brand-500);box-shadow:0 0 0 0 rgba(80,175,55,.5);animation:pulse 1.8s infinite;flex:none}
 @keyframes pulse{70%{box-shadow:0 0 0 12px rgba(80,175,55,0)}100%{box-shadow:0 0 0 0 rgba(80,175,55,0)}}
 .waiting-line{display:flex;align-items:center;gap:12px;font-weight:600}
+/* the waiting room's questions to think about */
+.think{gap:14px;text-align:center}
+.think-lead{color:var(--text-2);font-size:15px}
+.think-q{min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:18px 14px;border-radius:14px;background:var(--brand-100);opacity:0}
+.think-q.in{animation:think-in .5s ease forwards}
+@keyframes think-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.think-ga{font-size:22px;font-weight:700;line-height:1.25;color:var(--brand-700)}
+.think-en{font-size:15px;color:var(--text-3)}
+.think-dots{display:flex;justify-content:center;gap:6px}
+.think-dots i{width:7px;height:7px;border-radius:50%;background:var(--border-strong)}
+.think-dots i.on{background:var(--brand-500)}
+@media (prefers-reduced-motion:reduce){.think-q.in{animation:none;opacity:1}}
+/* the shared link's room picker */
+.room-pick{display:grid;gap:10px}
+.room-pick .btn{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.room-pick .btn:disabled{opacity:.55;cursor:not-allowed}
 .done-tick{width:68px;height:68px;border-radius:50%;background:var(--brand-100);color:var(--brand-700);display:grid;place-items:center;margin:0 auto 4px}
 
 /* ---------- small screens ---------- */

@@ -40,7 +40,15 @@
   <main class="narrow stack" id="view-waiting" hidden>
     <div>
       <h1>You are in the waiting room</h1>
-      <p class="lead">Stay on this page. When an examiner is ready, your oral starts by itself.</p>
+      <p class="lead">Your examiner will bring you into the exam shortly. Stay on this page.</p>
+    </div>
+    <div class="card stack think">
+      <p class="think-lead">While you wait, please have a think about some of these possible questions.</p>
+      <div class="think-q" id="think" aria-live="off">
+        <div class="think-ga" id="think-ga" lang="ga"></div>
+        <div class="think-en" id="think-en"></div>
+      </div>
+      <div class="think-dots" id="think-dots" aria-hidden="true"></div>
     </div>
     <div class="card stack">
       <div class="waiting-line"><span class="pulse"></span><span>Waiting for an examiner</span></div>

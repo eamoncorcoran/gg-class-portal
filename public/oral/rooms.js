@@ -194,6 +194,18 @@ $('#done').addEventListener('click', async (ev) => {
   if (result && !result.emailed) error.textContent = 'That report could not be emailed. Check the student has an email address.';
 });
 
+$('#join-link').textContent = `${location.origin}/mock-oral/join`;
+$('#join-copy').addEventListener('click', (ev) => copyText($('#join-link').textContent, ev.currentTarget));
+
+/* Asked once when the page opens: is the video service answering? */
+api('/api/mock-oral/admin/rooms/video-check').then((check) => {
+  const pill = $('#video-check');
+  pill.hidden = false;
+  pill.className = `pill ${check.ok ? 'green' : 'red'}`;
+  pill.textContent = check.ok ? 'Video is working' : 'Video is not working';
+  if (!check.ok) error.textContent = `The video service is not answering: ${check.error}`;
+}).catch(() => {});
+
 try {
   state = await api(BASE);
   draw();

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Mock oral | Gaeilgeoir Guides</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/oral/style.css">
+  <script type="module" src="/oral/join.js"></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/oral/logo.webp" alt="Gaeilgeoir Guides">
+    <div>
+      <div class="title" id="title">Mock oral</div>
+      <div class="sub" id="sub" hidden></div>
+    </div>
+  </header>
+
+  <!-- 1. who are you -->
+  <main class="narrow stack" id="view-who" hidden>
+    <div>
+      <h1>Welcome to your mock oral</h1>
+      <p class="lead" id="who-lead">Are you a student or an examiner?</p>
+    </div>
+    <div class="card stack">
+      <button class="btn primary big" type="button" id="pick-student">I am a student</button>
+      <button class="btn big" type="button" id="pick-examiner">I am an examiner</button>
+    </div>
+  </main>
+
+  <!-- 2a. a student: name and email -->
+  <main class="narrow stack" id="view-student" hidden>
+    <div>
+      <h1>Join your mock oral</h1>
+      <p class="lead">Enter your name and email, and you will go straight into the waiting room.</p>
+    </div>
+    <form class="card stack" id="student-form" novalidate>
+      <label class="field">
+        <span>Full name</span>
+        <input class="input" id="student-name" maxlength="80" autocomplete="name" autocapitalize="words">
+      </label>
+      <label class="field">
+        <span>Email</span>
+        <input class="input" id="student-email" type="email" maxlength="200" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <small>Use the email you booked with. Your report is sent to it.</small>
+      </label>
+      <p class="error" id="student-error" role="alert"></p>
+      <button class="btn primary big" id="student-go" type="submit">Join the waiting room</button>
+      <p class="muted small center">Your browser will ask to use your camera and microphone. Choose Allow.</p>
+    </form>
+    <div class="center"><button class="link" type="button" data-back>Back</button></div>
+  </main>
+
+  <!-- 2b. an examiner: the code, then the room -->
+  <main class="narrow stack" id="view-examiner" hidden>
+    <div>
+      <h1>Examiners</h1>
+      <p class="lead">Enter the examiners' code to reach your room.</p>
+    </div>
+    <form class="card stack" id="code-form" novalidate>
+      <label class="field">
+        <span>Examiners' code</span>
+        <input class="input" id="code" inputmode="numeric" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <p class="error" id="code-error" role="alert"></p>
+      <button class="btn primary big" id="code-go" type="submit">Continue</button>
+    </form>
+    <div class="center"><button class="link" type="button" data-back>Back</button></div>
+  </main>
+
+  <main class="narrow stack" id="view-rooms" hidden>
+    <div>
+      <h1>Pick your room</h1>
+      <p class="lead" id="rooms-lead"></p>
+    </div>
+    <div class="card stack">
+      <div class="room-pick" id="rooms"></div>
+      <p class="error" id="rooms-error" role="alert"></p>
+    </div>
+    <div class="center"><button class="link" type="button" data-back>Back</button></div>
+  </main>
+
+  <!-- nothing today, or the page could not load -->
+  <main class="narrow" id="view-closed" hidden>
+    <div class="card stack center">
+      <h1 id="closed-title">There are no mock orals today</h1>
+      <p class="lead" id="closed-text" style="margin-top:0"></p>
+      <button class="btn big" type="button" id="closed-examiner" hidden>I am an examiner</button>
+    </div>
+  </main>
+</body>
+</html>
