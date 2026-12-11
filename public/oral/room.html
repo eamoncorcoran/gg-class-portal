@@ -73,7 +73,12 @@
   <!-- 3. the exam -->
   <div class="call-body" id="view-exam" hidden>
     <div class="call-col">
-      <div class="stage-row">
+      <div class="stage-row" id="stage-row">
+        <!-- a sraith pictiúr the examiner is showing: half the screen, the video beside it -->
+        <section class="sraith" id="sraith" hidden aria-label="Sraith pictiúr">
+          <h2 class="sraith-title" id="sraith-title"></h2>
+          <div class="sraith-grid" id="sraith-grid"></div>
+        </section>
         <div class="stage" id="stage">
           <div class="remote" id="remote"></div>
           <video class="pip" id="local" autoplay muted playsinline hidden></video>
@@ -97,8 +102,33 @@
     <div class="card stack center">
       <div class="done-tick"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
       <h1>Your mock oral is finished</h1>
-      <p class="lead" id="done-text" style="margin-top:0">Well done. Your marks and feedback will be emailed to you. You can close this page now.</p>
-      <a class="btn primary big" id="done-report" hidden>Download my report</a>
+      <p class="lead" id="done-text" style="margin-top:0">Well done. Your marks and feedback will be emailed to you tomorrow afternoon.</p>
+    </div>
+    <!-- the exit survey: four questions on the way out -->
+    <form class="card stack" id="survey" novalidate hidden>
+      <div>
+        <h2>Before you go</h2>
+        <p class="lead" style="margin-top:4px">Four quick questions. It takes a minute.</p>
+      </div>
+      <label class="field"><span>One thing you're proud of from this oral?</span>
+        <textarea class="input" id="s-proud" rows="2" maxlength="1500"></textarea></label>
+      <label class="field"><span>One thing you learned from this oral?</span>
+        <textarea class="input" id="s-learned" rows="2" maxlength="1500"></textarea></label>
+      <fieldset class="field yesno">
+        <legend>Did you find this oral helpful?</legend>
+        <div class="yesno-row">
+          <label><input type="radio" name="s-helpful" value="yes"><span>Yes</span></label>
+          <label><input type="radio" name="s-helpful" value="no"><span>No</span></label>
+        </div>
+      </fieldset>
+      <label class="field"><span>Any questions?</span>
+        <textarea class="input" id="s-questions" rows="2" maxlength="1500"></textarea></label>
+      <p class="error" id="survey-error" role="alert"></p>
+      <button class="btn primary big" id="survey-go" type="submit">Send my answers</button>
+    </form>
+    <div class="card stack center" id="survey-thanks" hidden>
+      <h2>Thank you</h2>
+      <p class="lead" style="margin-top:0">Your answers are in. You can close this page now.</p>
     </div>
   </main>
 

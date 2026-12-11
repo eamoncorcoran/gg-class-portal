@@ -149,9 +149,35 @@ function setCtl(id, svg, label, cls = '') {
   el.classList.toggle('on', cls === 'on');
 }
 
+/* The sraith pictiúr the examiner has put up, if any: it takes half of the
+   screen and the video moves beside it. Drawn only when it changes, so the
+   pictures are not fetched again on every update. */
+let sraithShown = null;
+function drawSraith(key) {
+  if (key === sraithShown) return;
+  sraithShown = key;
+  const sraith = (state?.sraitheanna || []).find((entry) => entry.key === key);
+  $('#sraith').hidden = !sraith;
+  $('#stage-row').classList.toggle('split', !!sraith);
+  if (!sraith) return;
+  $('#sraith-title').textContent = sraith.title;
+  $('#sraith-grid').innerHTML = sraith.images.map((file, i) => `
+    <figure><img src="${ROOM}/sraith/${file}?${auth}" alt="Pictiúr ${i + 1}"><figcaption>${i + 1}</figcaption></figure>`).join('');
+}
+
+/* Fetched as the student comes into the room, so a sraith appears at once
+   when the examiner presses its button. */
+let warmed = false;
+function warmSraitheanna() {
+  if (warmed) return;
+  warmed = true;
+  for (const sraith of state?.sraitheanna || []) for (const file of sraith.images) new Image().src = `${ROOM}/sraith/${file}?${auth}`;
+}
+
 function drawCall() {
   const info = call?.info;
   const exam = state?.exam;
+  drawSraith(exam?.sraith || '');
   const who = exam?.examinerName || 'your examiner';
   const inRoom = !!info?.connected;
 
@@ -236,13 +262,15 @@ function onState(s) {
   } else if (s.me.status === 'in_exam') {
     show('exam');
     enterExam();
+    warmSraitheanna();
     chat.render(s.exam?.chat || [], `Chat with ${s.exam?.examinerName || 'your examiner'}`);
     drawCall();
   } else if (s.me.status === 'done') {
     leaveExam();
     stopPreview();
+    drawSraith('');
     $('#sub').hidden = true;
-    showDone(s.me.report);
+    showDone(s.me.surveyDone);
   } else {
     stopPreview();
     stream?.close();
@@ -250,15 +278,43 @@ function onState(s) {
   }
 }
 
-function showDone(report) {
-  $('#done-text').textContent = report
-    ? 'Well done. Your report is ready, and a copy has been emailed to you.'
-    : 'Well done. Your marks and feedback will be emailed to you. You can close this page now.';
-  const link = $('#done-report');
-  link.hidden = !report;
-  link.href = `${ROOM}/report?${auth}`;
+/* Nothing to download here: the feedback is emailed the day after. What is
+   here is the exit survey, until it has been answered. */
+let surveySent = false;
+function showDone(surveyDone) {
+  if (surveyDone) surveySent = true;
+  $('#survey').hidden = surveySent;
+  $('#survey-thanks').hidden = !surveySent;
   show('done');
 }
+
+$('#survey').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const error = $('#survey-error');
+  const button = $('#survey-go');
+  const answers = {
+    proud: $('#s-proud').value.trim(),
+    learned: $('#s-learned').value.trim(),
+    helpful: document.querySelector('input[name="s-helpful"]:checked')?.value || '',
+    questions: $('#s-questions').value.trim(),
+  };
+  error.textContent = '';
+  if (!answers.proud && !answers.learned && !answers.helpful && !answers.questions) {
+    error.textContent = 'Answer at least one question first.';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'Sending';
+  try {
+    await room('survey', { method: 'POST', body: answers });
+    showDone(true);
+  } catch (e) {
+    error.textContent = e.status ? e.message : 'Could not send your answers. Check your internet connection and try again.';
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Send my answers';
+  }
+});
 
 function showLeft() {
   $('#left-title').textContent = 'You have left the waiting room';
@@ -323,7 +379,7 @@ async function start(again = false) {
   document.title = `${hello.label || 'Mock oral'} | Gaeilgeoir Guides`;
   const first = hello.name.split(' ')[0];
 
-  if (hello.gate === 'done') return showDone(hello.report);
+  if (hello.gate === 'done') return showDone(hello.surveyDone);
   if (hello.gate === 'open' && (again || remembered())) return connect();
 
   $('#hello-title').textContent = `Hi ${first}`;

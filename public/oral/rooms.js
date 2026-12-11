@@ -40,6 +40,8 @@ function roomStatus(r) {
 
 const editing = () => document.activeElement?.closest?.('#examiners .input');
 
+const sendsWords = () => `3pm on ${new Intl.DateTimeFormat('en-IE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin' }).format(new Date(state.sendsAt)).replace(',', '')}`;
+
 function draw() {
   if (!state) return;
   document.title = `${state.title} rooms | Gaeilgeoir Guides`;
@@ -48,7 +50,7 @@ function draw() {
 
   $('#on-title').textContent = state.roomsOn ? 'Rooms are on for this day' : "Hold this day's orals in the portal";
   $('#on-text').textContent = state.roomsOn
-    ? 'Students join from their own link and wait in the waiting room. Examiners bring them in, mark them, and the report is emailed.'
+    ? 'Students join from their own link and wait in the waiting room. Examiners bring them in and fill in their feedback sheet. Every sheet is emailed to its student at 3pm the next day, by itself.'
     : 'Students join from their own link, wait in a waiting room, and each examiner brings them in. No Zoom links needed.';
   const button = $('#on-btn');
   button.textContent = state.roomsOn ? 'Switch rooms off' : 'Switch rooms on';
@@ -97,19 +99,31 @@ function draw() {
     </div>`).join('') || '<div class="empty">Everybody still to be seen is here.</div>');
 
   $('#d-count').textContent = state.done.length;
+  // the exit survey: how many answered, and what they said about it being helpful
+  const answered = state.done.filter((d) => d.survey);
+  const sum = $('#survey-sum');
+  sum.hidden = !answered.length;
+  if (answered.length) {
+    const yes = answered.filter((d) => d.survey.helpful === 'yes').length;
+    const no = answered.filter((d) => d.survey.helpful === 'no').length;
+    setHtml(sum, `Exit survey: ${answered.length} of ${state.done.length} answered. Helpful: ${yes} yes, ${no} no. <a href="${BASE}/survey.csv" download>Download the answers</a>`);
+  }
   setHtml($('#done'), state.done.map((d) => {
     const marked = d.total !== null;
-    const mail = !marked ? '' : d.emailed ? ' · Emailed' : ' · Not emailed';
+    const mail = !marked ? '' : d.emailed ? ' · Emailed' : d.stuck ? ` · <b class="warn">${esc(d.stuck)}</b>` : ` · Emails itself at ${sendsWords()}`;
     return `
     <div class="row">
       <div class="avatar">${esc(initials(d.name))}</div>
       <div class="who">
         <div class="name">${esc(d.name)}</div>
         <div class="meta">${esc(d.examiner)}${d.minutes ? ` · ${d.minutes} min` : ''}${mail}</div>
+        ${d.survey ? `<details class="survey-a"><summary>Exit survey${d.survey.questions ? ' · has a question' : ''}</summary>
+          ${[['Proud of', d.survey.proud], ['Learned', d.survey.learned], ['Helpful', d.survey.helpful === 'yes' ? 'Yes' : d.survey.helpful === 'no' ? 'No' : ''], ['Questions', d.survey.questions]]
+    .filter(([, v]) => v).map(([k, v]) => `<div><b>${k}:</b> ${esc(v)}</div>`).join('')}</details>` : ''}
       </div>
       ${marked ? `<span class="pill green">${d.total} / ${state.sheet.total}</span>
       <a class="btn small" href="${BASE}/report/${d.id}" download>PDF</a>
-      <button class="btn small" data-resend="${d.id}">${d.emailed ? 'Email again' : 'Email report'}</button>` : '<span class="pill">No marks</span>'}
+      <button class="btn small" data-resend="${d.id}">${d.emailed ? 'Email again' : 'Email now'}</button>` : '<span class="pill">No marks</span>'}
     </div>`;
   }).join('') || '<div class="empty">Nobody has finished yet.</div>');
 }
@@ -209,7 +223,13 @@ api('/api/mock-oral/admin/rooms/video-check').then((check) => {
 try {
   state = await api(BASE);
   draw();
-  listen(`${BASE}/events`, (s) => { state = s; draw(); }, () => {});
+  // Opened again by itself if the browser gives up on it (the server restarting).
+  let stream = null;
+  const follow = () => {
+    stream?.close();
+    stream = listen(`${BASE}/events`, (s) => { state = s; draw(); }, (closed) => { if (closed) setTimeout(follow, 3000); });
+  };
+  follow();
   setInterval(draw, 1000); // keeps the timers moving
 } catch (e) {
   error.textContent = e.status === 401 || e.status === 403 ? 'Sign in to the portal as an administrator to see this page.' : e.message;

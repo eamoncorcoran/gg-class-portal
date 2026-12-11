@@ -2,7 +2,7 @@ import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { config } from './config.js';
 import { one, query } from './db.js';
 import { randomToken, safeEqual } from './security.js';
-import { DAY_NUMBER, SLOTS, mockLabel, roomUrl, slotStartsAt, todayInIreland } from './mockoral.js';
+import { DAY_NUMBER, SLOTS, mockLabel, reportSendsAt, roomUrl, slotStartsAt, todayInIreland } from './mockoral.js';
 import {
   SECTIONS, TOTAL_MARKS, buildReportPdf, cleanMarks, marksTotal, missingScores, reportFileName,
 } from './oralreport.js';
@@ -14,8 +14,10 @@ import { sendMockOralExaminerInvite, sendMockOralReport } from './email.js';
    Each examiner has a room of their own, sees everybody who is waiting, and
    brings in whoever they choose: the student booked with them, or anybody
    else if they are running ahead. The oral is a two person video call.
-   Beside it the examiner has a marking sheet, and when the oral is over they
-   submit it, which gives them a PDF and emails the same report to the student.
+   Beside it the examiner has a feedback sheet, and when the oral is over they
+   submit it. Nothing goes to the student then: every sheet of the day is
+   emailed at three the next afternoon, by itself, and until then the examiner
+   can come back and change what they wrote.
 
    Three kinds of people use it, and none of them signs in:
      a student    is known by the private token of their booking (?b=)
@@ -96,6 +98,19 @@ async function ensureExaminers(dayId, count) {
   }
 }
 
+/* The picture series an examiner can put in front of a student: six pictures
+   each, already in the portal for the sraith lessons. Pressing its button
+   shows it on half of the student's screen, with the video moved to the side. */
+export const SRAITHEANNA = Object.freeze([
+  { key: 'imreoir-gortaithe', title: 'Imreoir Gortaithe' },
+  { key: 'rialacha-na-scoile', title: 'Rialacha na Scoile' },
+].map((sraith) => Object.freeze({
+  ...sraith,
+  images: Object.freeze([1, 2, 3, 4, 5, 6].map((n) => `${sraith.key}-${n}.jpg`)),
+})));
+const sraithFor = (key) => SRAITHEANNA.find((sraith) => sraith.key === key) || null;
+export const sraithFile = (file) => (SRAITHEANNA.some((sraith) => sraith.images.includes(file)) ? file : '');
+
 /* The whole of a day as the database has it. */
 async function readDay(dayId) {
   const day = await one(
@@ -112,6 +127,7 @@ async function readDay(dayId) {
   const bookings = await query(
     `SELECT b.id, b.slot, b.examiner, b.room_status, b.room_examiner, b.admitted_at, b.ended_at,
             b.room_chat, b.marks, b.marks_submitted_at, b.report_emailed_at,
+            b.room_sraith, b.exit_survey, b.exit_survey_at, b.report_attempts,
             COALESCE(NULLIF(b.name,''), u.name, '') name,
             COALESCE(NULLIF(b.email,''), u.email, '') email
      FROM mock_oral_bookings b LEFT JOIN users u ON u.id=b.student_id
@@ -197,13 +213,15 @@ function studentView(day, live, bookingId) {
     role: 'student',
     title: day.label,
     now,
-    me: { name: booking.name, status, start: SLOTS[booking.slot - 1]?.start || '', report: Boolean(booking.marks_submitted_at) },
+    me: { name: booking.name, status, start: SLOTS[booking.slot - 1]?.start || '', surveyDone: Boolean(booking.exit_survey_at) },
+    sraitheanna: SRAITHEANNA,
     exam: room ? {
       examinerName: room.name,
       roomNo: room.number,
       examinerOnline: room.online,
       admittedAt: ms(booking.admitted_at),
       chat: booking.room_chat || [],
+      sraith: sraithFor(booking.room_sraith)?.key || '',
     } : null,
   };
 }
@@ -227,6 +245,7 @@ function examinerView(day, live, number) {
     title: day.label,
     now,
     sheet: { sections: SECTIONS, total: TOTAL_MARKS },
+    sraitheanna: SRAITHEANNA,
     me: {
       ...mine,
       email: day.examiners.get(number)?.email || '',
@@ -236,12 +255,27 @@ function examinerView(day, live, number) {
         start: SLOTS[current.slot - 1]?.start || '',
         chat: current.room_chat || [],
         marks: current.marks || null,
+        sraith: current.room_status === 'in_exam' ? sraithFor(current.room_sraith)?.key || '' : '',
       } : null,
     },
     waiting: waitingFor(waiting, number),
     rooms: others,
     // Booked for today and neither examined nor in a room: how much of the day is left.
     toCome: day.bookings.filter((booking) => booking.room_status === '').length,
+    /* Everybody this examiner has finished with, latest first. A sheet can be
+       changed, or one that was skipped filled in, until it has been emailed. */
+    finished: day.bookings
+      .filter((booking) => booking.room_examiner === number && booking.room_status === 'done')
+      .sort((a, b) => ms(b.ended_at) - ms(a.ended_at))
+      .map((booking) => ({
+        id: booking.id,
+        name: booking.name,
+        total: booking.marks_submitted_at ? marksTotal(booking.marks) : null,
+        sent: Boolean(booking.report_emailed_at),
+      })),
+    sendsAt: reportSendsAt(day.date).getTime(),
+    // The day itself is over: the room is only open for changing sheets.
+    over: day.date < todayInIreland(new Date(now)),
   };
 }
 
@@ -256,6 +290,7 @@ function adminView(day, live) {
     roomsOn: day.roomsOn,
     videoReady: livekitReady(),
     sheet: { total: TOTAL_MARKS },
+    sendsAt: reportSendsAt(day.date).getTime(),
     rooms: rooms.map((room) => {
       const row = day.examiners.get(room.number);
       return {
@@ -281,6 +316,9 @@ function adminView(day, live) {
         minutes: booking.admitted_at && booking.ended_at ? Math.max(1, Math.round((ms(booking.ended_at) - ms(booking.admitted_at)) / 60000)) : null,
         total: booking.marks_submitted_at ? marksTotal(booking.marks) : null,
         emailed: Boolean(booking.report_emailed_at),
+        // Why a sheet will not go by itself, where it will not.
+        stuck: booking.report_emailed_at ? '' : !booking.email ? 'No email address' : booking.report_attempts >= REPORT_ATTEMPTS ? 'Could not be emailed' : '',
+        survey: booking.exit_survey_at ? booking.exit_survey : null,
       })),
   };
 }
@@ -400,14 +438,17 @@ export async function studentArrival(who, now = new Date()) {
     start: slot?.start || '',
     end: slot?.end || '',
     gate: booking.room_status === 'done' || booking.room_status === 'marking' ? 'done' : studentGate(day, now),
-    report: Boolean(booking.marks_submitted_at),
+    surveyDone: Boolean(booking.exit_survey_at),
   };
 }
 
 export async function examinerArrival(who) {
   const day = await dayFor(who.dayId, { fresh: true });
   if (!day) fail(404, 'That mock oral day is no longer there.');
-  return { label: day.label, date: day.date, number: who.number, name: examinerName(day, who.number), videoReady: livekitReady() };
+  return {
+    label: day.label, date: day.date, number: who.number, name: examinerName(day, who.number), videoReady: livekitReady(),
+    over: day.date < todayInIreland(), sendsAt: reportSendsAt(day.date).getTime(),
+  };
 }
 
 /* ------------------------------------------------------------ the video */
@@ -463,7 +504,7 @@ export async function admit(who, bookingId) {
   try {
     row = await one(
       `UPDATE mock_oral_bookings
-       SET room_status='in_exam', room_examiner=$3, admitted_at=now(), ended_at=NULL, room_chat='[]'::jsonb, marks=NULL
+       SET room_status='in_exam', room_examiner=$3, admitted_at=now(), ended_at=NULL, room_chat='[]'::jsonb, marks=NULL, room_sraith=''
        WHERE id=$1 AND day_id=$2 AND status='booked' AND room_status='' RETURNING id`,
       [bookingId, who.dayId, who.number]);
   } catch (error) {
@@ -483,7 +524,7 @@ export async function admit(who, bookingId) {
    marks are in. */
 export async function endOral(who) {
   const row = await one(
-    `UPDATE mock_oral_bookings SET room_status='marking', ended_at=now()
+    `UPDATE mock_oral_bookings SET room_status='marking', ended_at=now(), room_sraith=''
      WHERE day_id=$1 AND room_examiner=$2 AND room_status='in_exam' RETURNING id`, [who.dayId, who.number]);
   if (row) removeFromRoom(who.dayId, who.number, row.id);
   changed(who.dayId);
@@ -494,7 +535,7 @@ export async function endOral(who) {
 export async function sendBack(who) {
   const row = await one(
     `UPDATE mock_oral_bookings
-     SET room_status='', room_examiner=NULL, admitted_at=NULL, room_chat='[]'::jsonb, marks=NULL
+     SET room_status='', room_examiner=NULL, admitted_at=NULL, room_chat='[]'::jsonb, marks=NULL, room_sraith=''
      WHERE day_id=$1 AND room_examiner=$2 AND room_status='in_exam' RETURNING id`, [who.dayId, who.number]);
   if (!row) fail(409, 'That oral has already ended.');
   removeFromRoom(who.dayId, who.number, row.id);
@@ -503,11 +544,19 @@ export async function sendBack(who) {
 
 /* Kept as the examiner types, so a page that reloads has lost nothing. Nobody
    else is shown marks in progress, so nobody else is told. */
+/* A sheet carries the name of the examiner who wrote it, as it was when they
+   wrote it. A room can change hands during the day, and the report must name
+   the person the student actually sat with. */
+async function signed(who, marks) {
+  const day = await dayFor(who.dayId);
+  return { ...marks, examiner: examinerName(day, who.number) };
+}
+
 export async function saveMarks(who, body) {
   const row = await one(
     `UPDATE mock_oral_bookings SET marks=$3
      WHERE day_id=$1 AND room_examiner=$2 AND room_status IN ('in_exam','marking') RETURNING id`,
-    [who.dayId, who.number, JSON.stringify(cleanMarks(body))]);
+    [who.dayId, who.number, JSON.stringify(await signed(who, cleanMarks(body)))]);
   if (!row) fail(409, 'There is nobody to mark.');
   liveDay(who.dayId).readAt = 0;
 }
@@ -516,7 +565,7 @@ async function reportFor(dayId, bookingId) {
   const day = await dayFor(dayId, { fresh: true });
   const booking = day?.bookings.find((entry) => entry.id === bookingId);
   if (!booking || !booking.marks_submitted_at) return null;
-  const examiner = examinerName(day, booking.room_examiner) || `Examiner ${booking.room_examiner}`;
+  const examiner = booking.marks?.examiner || examinerName(day, booking.room_examiner) || `Examiner ${booking.room_examiner}`;
   const pdf = await buildReportPdf({
     title: day.label,
     studentName: booking.name,
@@ -527,31 +576,110 @@ async function reportFor(dayId, bookingId) {
   return { pdf, fileName: reportFileName(booking.name), booking, examiner, label: day.label };
 }
 
-/* The report to the student. An email that fails does not undo the marks: the
-   teacher sees it was not sent and can send it again. */
-async function emailReport(dayId, bookingId) {
+/* Send one report. Says how it went and changes nothing: whoever asked
+   decides what a failure means. */
+async function sendReport(dayId, bookingId) {
   const report = await reportFor(dayId, bookingId);
-  if (!report) return false;
-  const row = await one('SELECT manage_token FROM mock_oral_bookings WHERE id=$1', [bookingId]);
+  if (!report) return 'failed';
   try {
     const result = await sendMockOralReport({
       student: { name: report.booking.name, email: report.booking.email },
       label: report.label,
       examiner: report.examiner,
+      marks: report.booking.marks,
       total: marksTotal(report.booking.marks),
       outOf: TOTAL_MARKS,
       pdf: report.pdf,
       fileName: report.fileName,
-      manageUrl: row?.manage_token ? `${config.appUrl}/mock-oral?b=${row.manage_token}` : '',
+      sections: SECTIONS,
       bookingId,
     });
-    if (result?.suppressed) return false;
-    await query('UPDATE mock_oral_bookings SET report_emailed_at=now() WHERE id=$1', [bookingId]);
-    return true;
+    return result?.suppressed ? 'held' : 'sent';
   } catch (error) {
     console.error(`Mock oral report email failed: ${error.message}`);
-    return false;
+    return 'failed';
   }
+}
+
+/* The teacher sending one by hand, now. An email that fails does not undo the
+   marks: the teacher sees it was not sent and can send it again. */
+async function emailReport(dayId, bookingId) {
+  if ((await sendReport(dayId, bookingId)) !== 'sent') return false;
+  await query('UPDATE mock_oral_bookings SET report_emailed_at=COALESCE(report_emailed_at, now()), report_sending_at=NULL WHERE id=$1', [bookingId]);
+  return true;
+}
+
+/* The day's feedback, going out by itself.
+   ------------------------------------------------------------------
+   Run from the reminder scheduler every few minutes. Once three o'clock on
+   the day after the orals has come, every sheet that was handed in is emailed
+   to its student, and nobody has to press anything.
+
+   A sheet is claimed before it is sent (report_sending_at), so two cycles can
+   never send it twice, and an examiner's change either lands before the
+   claim, and is in the email, or is refused. It is marked as emailed only
+   when the mail server has taken it. A send that fails hands the claim back
+   and is tried again next cycle, for two hours. If the server itself stops in
+   the middle of a send, the claim goes stale after ten minutes and the sheet
+   is sent again: a restart can cost a student a second copy, never the first.
+
+   A sheet with every mark filled in that was never handed in (the examiner's
+   last student of the day, and the Submit button forgotten) is handed in here
+   on their behalf: the marks are theirs, and the student should not go
+   without them. One with a mark missing is left alone. */
+export const REPORT_ATTEMPTS = 24;
+const NOT_SENDING = "(report_sending_at IS NULL OR report_sending_at < now() - interval '10 minutes')";
+export async function runMockOralReports(now = new Date()) {
+  const due = await query(
+    `SELECT b.id, b.day_id, d.on_date, b.room_status, b.marks, b.marks_submitted_at
+     FROM mock_oral_bookings b
+     JOIN mock_oral_days d ON d.id=b.day_id
+     LEFT JOIN users u ON u.id=b.student_id
+     WHERE b.status='booked' AND b.report_emailed_at IS NULL AND b.report_attempts < $2
+       AND b.marks IS NOT NULL AND b.room_status <> ''
+       AND d.on_date < $1::date AND d.on_date >= $1::date - 14
+       AND COALESCE(NULLIF(b.email,''), u.email, '') <> ''
+     ORDER BY d.on_date, b.ended_at NULLS LAST, b.id`,
+    [todayInIreland(now), REPORT_ATTEMPTS]);
+  let sent = 0;
+  const touched = new Set();
+  for (const booking of due.rows) {
+    if (now < reportSendsAt(booking.on_date)) continue;
+    // Every mark, or it is not a report. This also keeps out a sheet from before the sheet changed shape.
+    if (missingScores(cleanMarks(booking.marks)).length) continue;
+    try {
+      if (!booking.marks_submitted_at) {
+        const handedIn = await one(
+          `UPDATE mock_oral_bookings SET room_status='done', ended_at=COALESCE(ended_at, now()), marks_submitted_at=now(), room_sraith=''
+           WHERE id=$1 AND room_status IN ('in_exam','marking') AND marks_submitted_at IS NULL RETURNING id, room_examiner`, [booking.id]);
+        if (!handedIn) continue; // finished without marks, on purpose
+        removeFromRoom(booking.day_id, handedIn.room_examiner, booking.id);
+      }
+      const claimed = await one(
+        `UPDATE mock_oral_bookings SET report_sending_at=now(), report_attempts=report_attempts+1
+         WHERE id=$1 AND report_emailed_at IS NULL AND ${NOT_SENDING} RETURNING id`, [booking.id]);
+      if (!claimed) continue;
+      touched.add(booking.day_id);
+      const how = await sendReport(booking.day_id, booking.id);
+      if (how === 'sent') {
+        await query('UPDATE mock_oral_bookings SET report_emailed_at=now(), report_sending_at=NULL WHERE id=$1', [booking.id]);
+        sent += 1;
+        continue;
+      }
+      /* Not sent: hand it back. Held means sending is paused by hand, which is
+         nobody's failure, so it does not count against the tries, and the
+         rest would be held too. */
+      await query(
+        'UPDATE mock_oral_bookings SET report_sending_at=NULL, report_attempts=report_attempts - $2 WHERE id=$1',
+        [booking.id, how === 'held' ? 1 : 0]);
+      if (how === 'held') break;
+    } catch (error) {
+      // One sheet that cannot be dealt with must not stop the rest of the day's.
+      console.error(`Mock oral report for booking ${booking.id} failed: ${error.message}`);
+    }
+  }
+  for (const dayId of touched) changed(dayId);
+  return sent;
 }
 
 /* The marks are in. With `skip`, the oral is finished without any: no report,
@@ -562,26 +690,129 @@ export async function submitMarks(who, body) {
     const missing = missingScores(marks);
     if (missing.length) fail(400, `Give a mark for ${missing.join(', ')}.`);
   }
+  /* Once the day is over an oral nobody ended (the last of the day, and both
+     tabs simply closed) can be handed in as it stands: there is no End exam
+     button left to press. */
+  const today = await dayFor(who.dayId);
+  const open = today && today.date < todayInIreland() ? ['marking', 'in_exam'] : ['marking'];
   const row = await one(
     `UPDATE mock_oral_bookings
-     SET room_status='done', marks=$3, marks_submitted_at=CASE WHEN $3::jsonb IS NULL THEN NULL ELSE now() END
-     WHERE day_id=$1 AND room_examiner=$2 AND room_status='marking'
+     SET room_status='done', marks=$3, marks_submitted_at=CASE WHEN $3::jsonb IS NULL THEN NULL ELSE now() END,
+         ended_at=COALESCE(ended_at, now()), room_sraith=''
+     WHERE day_id=$1 AND room_examiner=$2 AND room_status = ANY($4::text[])
      RETURNING id, COALESCE(NULLIF(email,''), (SELECT u.email FROM users u WHERE u.id=student_id), '') email`,
-    [who.dayId, who.number, marks ? JSON.stringify(marks) : null]);
+    [who.dayId, who.number, marks ? JSON.stringify(await signed(who, marks)) : null, open]);
   if (!row) {
     const still = await one(
       "SELECT 1 FROM mock_oral_bookings WHERE day_id=$1 AND room_examiner=$2 AND room_status='in_exam'", [who.dayId, who.number]);
     fail(409, still ? 'End the oral before you submit the marks.' : 'There is nobody to mark.');
   }
-  const emailed = marks ? await emailReport(who.dayId, row.id) : false;
   changed(who.dayId);
-  return { bookingId: row.id, marked: Boolean(marks), emailed, email: row.email };
+  const day = await dayFor(who.dayId);
+  return { bookingId: row.id, marked: Boolean(marks), emailed: false, email: row.email, sendsAt: reportSendsAt(day.date).getTime() };
+}
+
+/* ------------------------------------------------- changing a sheet later */
+
+const mine = "day_id=$1 AND room_examiner=$2 AND id=$3 AND status='booked' AND room_status='done'";
+
+/* A sheet this examiner has handed in, to look at again. */
+export async function finishedSheet(who, bookingId) {
+  const row = await one(
+    `SELECT b.id, COALESCE(NULLIF(b.name,''), u.name, '') name, COALESCE(NULLIF(b.email,''), u.email, '') email,
+            b.marks, b.marks_submitted_at, b.report_emailed_at
+     FROM mock_oral_bookings b LEFT JOIN users u ON u.id=b.student_id
+     WHERE b.day_id=$1 AND b.room_examiner=$2 AND b.id=$3 AND b.status='booked' AND b.room_status='done'`,
+    [who.dayId, who.number, bookingId]);
+  if (!row) fail(404, 'That is not one of your students.');
+  return { id: row.id, name: row.name, email: row.email, marks: row.marks || null, sent: Boolean(row.report_emailed_at) };
+}
+
+/* Change a sheet that has been handed in, or fill in one that was finished
+   without marks. Allowed until the report has been emailed, and the database
+   is what says whether it has: a change that arrives as the email goes is
+   refused rather than lost. */
+export async function reviseMarks(who, bookingId, body) {
+  const marks = cleanMarks(body);
+  const missing = missingScores(marks);
+  if (missing.length) fail(400, `Give a mark for ${missing.join(', ')}.`);
+  const row = await one(
+    `UPDATE mock_oral_bookings
+     SET marks=$4::jsonb || jsonb_build_object('examiner', COALESCE(NULLIF(marks->>'examiner',''), $5::text)),
+         marks_submitted_at=COALESCE(marks_submitted_at, now())
+     WHERE ${mine} AND report_emailed_at IS NULL AND ${NOT_SENDING} RETURNING id`,
+    [who.dayId, who.number, bookingId, JSON.stringify(marks), (await signed(who, {})).examiner]);
+  if (!row) {
+    const there = await one(`SELECT report_emailed_at FROM mock_oral_bookings WHERE ${mine}`, [who.dayId, who.number, bookingId]);
+    fail(there ? 409 : 404, !there
+      ? 'That is not one of your students.'
+      : there.report_emailed_at
+        ? 'This feedback has already been emailed to the student, so it can no longer be changed.'
+        : 'This feedback is being emailed to the student right now, so it can no longer be changed.');
+  }
+  changed(who.dayId);
+  return { bookingId: row.id, total: marksTotal(marks) };
 }
 
 /* ---------------------------------------------------------------- chat */
 
 /* A private chat between an examiner and the student in their room: a word,
    a spelling, a note. It belongs to the oral and starts empty for each one. */
+/* Put a sraith pictiúr in front of the student in this examiner's room, or
+   take it away again (an empty key). */
+export async function showSraith(who, key) {
+  const sraith = key ? sraithFor(key) : null;
+  if (key && !sraith) fail(400, 'That sraith is not one of the two.');
+  const row = await one(
+    `UPDATE mock_oral_bookings SET room_sraith=$3
+     WHERE day_id=$1 AND room_examiner=$2 AND room_status='in_exam' RETURNING id`, [who.dayId, who.number, sraith?.key || '']);
+  if (!row) fail(409, 'There is nobody in the room to show it to.');
+  changed(who.dayId);
+  return { bookingId: row.id, sraith: sraith?.key || '' };
+}
+
+/* The exit survey: four questions as the student leaves. Kept once; a second
+   answer from a reload or a second tab changes nothing. */
+const surveyText = (value) => String(value ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
+export function cleanSurvey(body) {
+  const helpful = body?.helpful === true || body?.helpful === 'yes' ? 'yes' : body?.helpful === false || body?.helpful === 'no' ? 'no' : '';
+  return { proud: surveyText(body?.proud), learned: surveyText(body?.learned), helpful, questions: surveyText(body?.questions) };
+}
+export async function answerSurvey(who, body) {
+  const survey = cleanSurvey(body);
+  if (!survey.proud && !survey.learned && !survey.helpful && !survey.questions) fail(400, 'Answer at least one question first.');
+  const row = await one(
+    `UPDATE mock_oral_bookings SET exit_survey=$2, exit_survey_at=now()
+     WHERE id=$1 AND status='booked' AND room_status IN ('marking','done') AND exit_survey_at IS NULL RETURNING id`,
+    [who.bookingId, JSON.stringify(survey)]);
+  if (!row) {
+    const there = await one('SELECT room_status, exit_survey_at FROM mock_oral_bookings WHERE id=$1', [who.bookingId]);
+    if (there?.exit_survey_at) return { saved: true, again: true };
+    fail(409, 'The survey opens when your oral has finished.');
+  }
+  changed(who.dayId);
+  return { saved: true };
+}
+
+/* Every answer of a day, as a spreadsheet for the teacher. */
+export async function surveyCsv(dayId) {
+  const day = await dayFor(dayId, { fresh: true });
+  if (!day) fail(404, 'That mock oral day is no longer there.');
+  const cell = (value) => {
+    const text = String(value ?? '');
+    // A leading =, +, - or @ would be run as a formula by a spreadsheet.
+    const safe = /^[=+\-@\t]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const rows = [['Student', 'Email', 'Examiner', 'One thing you are proud of', 'One thing you learned', 'Helpful', 'Any questions']];
+  for (const booking of day.bookings.filter((entry) => entry.exit_survey_at)) {
+    const a = booking.exit_survey || {};
+    rows.push([booking.name, booking.email, examinerName(day, booking.room_examiner) || `Examiner ${booking.room_examiner || ''}`.trim(),
+      a.proud, a.learned, a.helpful === 'yes' ? 'Yes' : a.helpful === 'no' ? 'No' : '', a.questions]);
+  }
+  return { label: day.label, csv: `\ufeff${rows.map((row) => row.map(cell).join(',')).join('\r\n')}\r\n` };
+}
+
 export async function say(who, text) {
   const message = JSON.stringify([{ from: who.role, text, at: Date.now() }]);
   const row = who.role === 'student'
@@ -607,11 +838,6 @@ export async function reportPdf({ dayId, bookingId, examiner = null }) {
   return { pdf: report.pdf, fileName: report.fileName };
 }
 
-export async function studentReport(token) {
-  const row = await one(
-    "SELECT id, day_id FROM mock_oral_bookings WHERE manage_token=$1 AND marks_submitted_at IS NOT NULL", [token]);
-  return row ? reportPdf({ dayId: row.day_id, bookingId: row.id }) : null;
-}
 
 /* -------------------------------------------------------------- teacher */
 
@@ -765,14 +991,29 @@ async function joinDays(now = new Date()) {
   const today = todayInIreland(now);
   const shape = (row) => (row ? { id: row.id, date: row.on_date, label: mockLabel(row.day_number), when: dateWords(row.on_date) } : null);
   const first = shape(rows.rows[0]);
-  return first?.date === today ? { today: first, next: shape(rows.rows[1]) } : { today: null, next: first };
+  /* The last day that was held, while its feedback has not gone out yet: the
+     examiners can still get into their rooms to change what they wrote. */
+  const before = await one(
+    `SELECT d.id, d.on_date, ${DAY_NUMBER} day_number FROM mock_oral_days d
+     WHERE d.rooms_on=true AND d.on_date < $1::date ORDER BY d.on_date DESC LIMIT 1`, [today]);
+  const review = before && now < reportSendsAt(before.on_date) ? shape(before) : null;
+  return first?.date === today ? { today: first, next: shape(rows.rows[1]), review } : { today: null, next: first, review };
 }
 
-/* What the shared page shows before anybody has typed anything. */
+/* When a day's feedback goes, in words: "3pm on Sunday 13 December". */
+export const sendsAtWords = (onDate) => `3pm on ${dateWords(new Date(Date.parse(`${onDate}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10))}`;
+
 export async function joinInfo(now = new Date()) {
-  const { today, next } = await joinDays(now);
+  const { today, next, review } = await joinDays(now);
   const strip = (day) => (day ? { label: day.label, when: day.when } : null);
-  return { today: strip(today), next: strip(next), examinerCode: examinerCodeSet(), videoReady: livekitReady() };
+  return {
+    today: strip(today),
+    next: strip(next),
+    // Yesterday's orals, while an examiner can still change a sheet.
+    review: review ? { ...strip(review), until: sendsAtWords(review.date) } : null,
+    examinerCode: examinerCodeSet(),
+    videoReady: livekitReady(),
+  };
 }
 
 /* A student at the shared link: their own waiting room link, for today. */
@@ -824,27 +1065,32 @@ const held = new Map();
 const holdKey = (dayId, number) => `${dayId}:${number}`;
 
 async function examinerDay(now) {
-  const { today, next } = await joinDays(now);
-  const chosen = today || next;
+  const { today, next, review } = await joinDays(now);
+  /* Today's orals if there are any. Otherwise yesterday's, until its feedback
+     has gone, so sheets can be changed. Otherwise the next day, to look around. */
+  const chosen = today || review || next;
   if (!chosen) fail(409, 'There is no mock oral day coming up with rooms switched on.');
   const day = await dayFor(chosen.id, { fresh: true });
-  return { chosen, day, isToday: Boolean(today) };
+  return { chosen, day, isToday: Boolean(today), isReview: !today && Boolean(review) };
 }
 
 /* The rooms of the day an examiner is working: today's, or before the day the
    next one, so a camera can be tried the evening before. */
 export async function joinExaminerRooms(now = new Date()) {
-  const { chosen, day, isToday } = await examinerDay(now);
+  const { chosen, day, isToday, isReview } = await examinerDay(now);
   const live = liveDay(chosen.id);
   const { rooms } = pictureOf(day, live);
   return {
     label: chosen.label,
     when: chosen.when,
     isToday,
+    // The orals are over: the rooms are only open for changing sheets, until this time.
+    review: isReview ? sendsAtWords(chosen.date) : '',
     rooms: rooms.map((room) => ({
       number: room.number,
       name: room.name,
-      inUse: room.online || (held.get(holdKey(chosen.id, room.number)) || 0) > Date.now(),
+      // With no video to fight over, a room can be open on two screens.
+      inUse: !isReview && (room.online || (held.get(holdKey(chosen.id, room.number)) || 0) > Date.now()),
     })),
   };
 }
@@ -853,9 +1099,10 @@ export async function joinExaminerRooms(now = new Date()) {
    on somebody's screen is refused, because two people in one room on the same
    link would throw each other out of the video. */
 export async function joinAsExaminer({ number }, now = new Date()) {
-  const { chosen, day } = await examinerDay(now);
+  const { chosen, day, isReview } = await examinerDay(now);
   const row = day.examiners.get(number);
   if (!row?.room_key) fail(400, 'That room is not in use on this day. Pick another.');
+  if (isReview) return { key: row.room_key, number, dayId: chosen.id };
   const live = liveDay(chosen.id);
   if (isOnline(live, examinerId(number))) {
     fail(409, `${row.name || 'Another examiner'} has Room ${number} open at the moment. Pick another room.`);

@@ -7,9 +7,11 @@ import { requireAdmin, requireAuth } from '../session.js';
 import {
   addWalkIn, adminState, adminStream, admit, endOral, examinerArrival, examinerCodeOk, examinerCodeSet, inviteExaminers,
   joinAsExaminer, joinAsStudent, joinExaminerRooms, joinInfo, openStream, reportPdf, resendReport,
-  saveMarks, say, sendBack, setExaminerContact, setExaminerName, setRoomsOn, studentArrival, studentReport,
-  submitMarks, videoCheck, videoPass, whoIs,
+  saveMarks, say, sendBack, setExaminerContact, setExaminerName, setRoomsOn, studentArrival,
+  answerSurvey, finishedSheet, reviseMarks, showSraith, sraithFile, submitMarks, surveyCsv, videoCheck, videoPass, whoIs,
 } from '../oralrooms.js';
+import path from 'node:path';
+import { SRAITH_IMG_DIR } from '../sraith.js';
 
 /* Mock oral rooms: what the three pages ask for.
    Mounted on /api/mock-oral, ahead of the booking routes. */
@@ -111,13 +113,49 @@ room.post('/submit', examinerOnly, asyncRoute(async (req, res) => {
   res.json(result);
 }));
 
-/* The report as a PDF: a student's own, or one an examiner has just submitted. */
-room.get('/report', asyncRoute(async (req, res) => {
-  let report = null;
-  if (req.who.role === 'student') report = await studentReport(req.query.b);
-  else if (uuid.safeParse(req.query.student).success) {
-    report = await reportPdf({ dayId: req.who.dayId, bookingId: req.query.student, examiner: req.who.number });
-  }
+/* A sraith pictiúr, shown to the student in the room: on, changed or off. */
+room.post('/sraith', examinerOnly, asyncRoute(async (req, res) => {
+  const parsed = z.object({ key: z.string().max(60) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Pick a sraith.' });
+  res.json(await showSraith(req.who, parsed.data.key));
+}));
+
+/* One of its pictures. Only the twelve that can be shown are served here, to
+   somebody holding a room link. */
+room.get('/sraith/:file', (req, res) => {
+  const file = sraithFile(path.basename(String(req.params.file || '')));
+  if (!file) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=86400');
+  res.sendFile(path.join(SRAITH_IMG_DIR, file), (error) => { if (error && !res.headersSent) res.status(404).end(); });
+});
+
+/* The student's exit survey, once their oral is over. */
+room.post('/survey', asyncRoute(async (req, res) => {
+  if (req.who.role !== 'student') return res.status(403).json({ error: 'That is for students.' });
+  res.json(await answerSurvey(req.who, req.body));
+}));
+
+/* A sheet the examiner has handed in, to look at again. */
+room.get('/sheet', examinerOnly, asyncRoute(async (req, res) => {
+  if (!uuid.safeParse(req.query.student).success) return res.status(400).json({ error: 'Pick a student.' });
+  res.json(await finishedSheet(req.who, req.query.student));
+}));
+
+/* Changing one, which is allowed until it has been emailed to the student. */
+room.post('/revise', examinerOnly, asyncRoute(async (req, res) => {
+  if (!uuid.safeParse(req.body?.bookingId).success) return res.status(400).json({ error: 'Pick a student.' });
+  const result = await reviseMarks(req.who, req.body.bookingId, req.body);
+  await audit({ actorId: null, action: 'mock_oral.sheet_changed', entityType: 'mock_oral_booking', entityId: result.bookingId,
+    metadata: { examiner: req.who.number, total: result.total }, ip: req.ip });
+  res.json(result);
+}));
+
+/* The report as a PDF, for the examiner who wrote it. A student is emailed
+   theirs the day after, and has no way to fetch it here. */
+room.get('/report', examinerOnly, asyncRoute(async (req, res) => {
+  const report = uuid.safeParse(req.query.student).success
+    ? await reportPdf({ dayId: req.who.dayId, bookingId: req.query.student, examiner: req.who.number })
+    : null;
   if (!report) return res.status(404).json({ error: 'There is no report for that oral yet.' });
   sendPdf(res, report, req.query.view === '1');
 }));
@@ -204,6 +242,15 @@ admin.param('id', (req, res, next, value) => (uuid.safeParse(value).success
 /* Is the video service answering with the keys this server holds? */
 admin.get('/video-check', asyncRoute(async (_req, res) => {
   res.json(await videoCheck());
+}));
+
+admin.get('/:id/survey.csv', asyncRoute(async (req, res) => {
+  if (!uuid.safeParse(req.params.id).success) return res.status(404).end();
+  const { label, csv } = await surveyCsv(req.params.id);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Disposition', `attachment; filename="${label.replace(/[^A-Za-z0-9 ]/g, '')} exit survey.csv"`);
+  res.end(csv);
 }));
 
 admin.get('/:id', asyncRoute(async (req, res) => {

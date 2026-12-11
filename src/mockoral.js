@@ -85,6 +85,14 @@ export function slotStartsAt(onDate, slot) {
   return DateTime.fromISO(`${onDate}T${info.start}`, { zone: ORAL_ZONE }).toJSDate();
 }
 
+/* When a day's feedback goes out to its students: three in the afternoon, in
+   Ireland, on the day after the orals. Until then an examiner can change what
+   they wrote. */
+export const REPORT_HOUR = 15;
+export function reportSendsAt(onDate) {
+  return DateTime.fromISO(`${onDate}T${String(REPORT_HOUR).padStart(2, '0')}:00`, { zone: ORAL_ZONE }).plus({ days: 1 }).toJSDate();
+}
+
 export function todayInIreland(now = new Date()) {
   return DateTime.fromJSDate(now, { zone: ORAL_ZONE }).toISODate();
 }
@@ -173,7 +181,6 @@ function oralFrom(row) {
        Without, it is whatever outside link the teacher gave the examiner. */
     link: row.rooms_on && row.manage_token ? roomUrl(row.manage_token) : row.examiner_link || '',
     rooms: Boolean(row.rooms_on),
-    hasReport: Boolean(row.marks_submitted_at),
     note: row.note || '',
     /* Where this one booking can be seen and cancelled without signing in. The
        token in it is the booking's own, and only ever goes to whoever made it. */

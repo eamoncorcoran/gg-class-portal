@@ -5,6 +5,7 @@ import { getSetting } from './settings.js';
 import { sendDeadlineReminder, sendCheckinReminder, sendClassReminder } from './email.js';
 import { classSittings } from './classtime.js';
 import { runMockOralReminders } from './mockoral.js';
+import { runMockOralReports } from './oralrooms.js';
 import { taughtClass } from './coursetypes.js';
 
 /* Two hours before a class, give or take the width of one cycle. */
@@ -402,5 +403,7 @@ export function startReminderScheduler() {
     try { await runCheckinReminders(); } catch (error) { console.error('Check-in reminders failed', error); }
     try { await runClassReminders(); } catch (error) { console.error('Class reminders failed', error); }
     try { await runMockOralReminders(); } catch (error) { console.error('Mock oral reminders failed', error); }
+    // Yesterday's mock oral feedback, once three o'clock has come.
+    try { await runMockOralReports(); } catch (error) { console.error('Mock oral reports failed', error); }
   }, { noOverlap: true });
 }

@@ -1,16 +1,18 @@
-/* The examiner's marking sheet: a mark and a little feedback for each part of
-   the oral, and overall feedback. Built once per student, so typing is never
-   interrupted by the live updates going on around it. */
+/* The examiner's feedback sheet: for each section of the oral its marks and
+   its comments, and a note at the end. Built once, so typing is never
+   interrupted by the live updates going on around it. The same sheet is used
+   while a student is in the room and, afterwards, to change one already
+   handed in. */
 
 import { esc } from '/oral/common.js';
 
 /**
  * @param root      the element to build the sheet in
- * @param sections  [{ key, name, en, max }] from the server
+ * @param sections  [{ key, name, en, max, parts: [{ key, name, max, bands }] }] from the server
  * @param total     the marks available in all
  * @param onSave    called with the marks a moment after any change
- * @param onSubmit  called with the marks when Submit is pressed
- * @param onSkip    called when the examiner finishes without marks
+ * @param onSubmit  called with the marks when the main button is pressed
+ * @param onSkip    called when the link under it is pressed
  */
 export function makeSheet({ root, sections, total, onSave, onSubmit, onSkip }) {
   let studentId = null;
@@ -20,7 +22,7 @@ export function makeSheet({ root, sections, total, onSave, onSubmit, onSkip }) {
     <div class="sheet">
       <div class="sheet-head">
         <div>
-          <div class="eyebrow">Marking sheet</div>
+          <div class="eyebrow" data-eyebrow>Aiseolas</div>
           <h2 data-name></h2>
         </div>
         <div class="sheet-total"><b data-total>0</b> <span>/ ${total}</span><small data-percent>0%</small></div>
@@ -33,76 +35,94 @@ export function makeSheet({ root, sections, total, onSave, onSubmit, onSkip }) {
               <div class="sec-name">${esc(sec.name)}</div>
               <div class="sec-en">${esc(sec.en)}</div>
             </div>
-            <div class="score">
-              <input class="input" type="number" inputmode="numeric" min="0" max="${sec.max}" step="1" placeholder="0" aria-label="Mark for ${esc(sec.name)}, out of ${sec.max}">
-              <span>/ ${sec.max}</span>
-            </div>
+            <div class="sec-sum"><b data-sum>0</b> / ${sec.max}</div>
           </div>
-          <input type="range" min="0" max="${sec.max}" step="1" value="0" aria-label="Mark for ${esc(sec.name)}" tabindex="-1">
-          <textarea class="input" rows="2" maxlength="1500" placeholder="Feedback on this part" aria-label="Feedback on ${esc(sec.name)}"></textarea>
+          ${sec.parts.map((part) => `
+          <label class="part" data-part="${esc(part.key)}">
+            <span class="part-name">${sec.parts.length > 1 ? esc(part.name) : 'Marc'}</span>
+            <span class="part-band" data-band></span>
+            <span class="score">
+              <input class="input" type="number" inputmode="numeric" min="0" max="${part.max}" step="1" placeholder="0" aria-label="Mark for ${esc(sec.name)} ${esc(part.name)}, out of ${part.max}">
+              <span>/ ${part.max}</span>
+            </span>
+          </label>`).join('')}
+          <textarea class="input" rows="3" maxlength="2000" placeholder="Comments on ${esc(sec.name)}" aria-label="Comments on ${esc(sec.name)}"></textarea>
         </fieldset>`).join('')}
         <div class="sec">
-          <div class="sec-top"><div><div class="sec-name">Overall feedback</div><div class="sec-en">What went well, and what to work on</div></div></div>
-          <textarea class="input" rows="4" maxlength="3000" data-overall style="margin-top:12px" aria-label="Overall feedback"></textarea>
+          <div class="sec-top"><div><div class="sec-name">Aon nóta</div><div class="sec-en">Any other note for the student</div></div></div>
+          <textarea class="input" rows="4" maxlength="3000" data-overall style="margin-top:12px" aria-label="Aon nóta"></textarea>
         </div>
       </div>
       <div class="sheet-foot">
         <p class="error" data-error role="alert"></p>
-        <button class="btn primary big" type="button" data-submit>Submit marks</button>
+        <button class="btn primary big" type="button" data-submit>Submit sheet</button>
         <div class="hint" data-hint></div>
         <button class="link" type="button" data-skip>Finish without marks</button>
       </div>
     </div>`;
 
   const q = (sel) => root.querySelector(sel);
-  const rows = sections.map((sec) => {
+  const groups = sections.map((sec) => {
     const el = root.querySelector(`[data-sec="${sec.key}"]`);
-    return { sec, num: el.querySelector('input[type=number]'), range: el.querySelector('input[type=range]'), note: el.querySelector('textarea') };
+    return {
+      sec,
+      sum: el.querySelector('[data-sum]'),
+      note: el.querySelector('textarea'),
+      parts: sec.parts.map((part) => {
+        const row = el.querySelector(`[data-part="${part.key}"]`);
+        return { part, sec, num: row.querySelector('input'), band: row.querySelector('[data-band]') };
+      }),
+    };
   });
+  const rows = groups.flatMap((group) => group.parts);
   const overall = q('[data-overall]');
   const error = q('[data-error]');
 
   const clamp = (v, max) => Math.min(max, Math.max(0, Math.round(v)));
+  const valueOf = (r) => (r.num.value === '' ? null : clamp(Number(r.num.value), r.part.max));
+  const bandOf = (part, score) => (score === null || !part.bands ? '' : part.bands.find((b) => score >= b.min && score <= b.max)?.name || '');
 
   function collect() {
     const scores = {};
     const feedback = {};
-    for (const r of rows) {
-      scores[r.sec.key] = r.num.value === '' ? null : clamp(Number(r.num.value), r.sec.max);
-      feedback[r.sec.key] = r.note.value;
-    }
+    for (const r of rows) scores[r.part.key] = valueOf(r);
+    for (const g of groups) feedback[g.sec.key] = g.note.value;
     return { scores, feedback, overall: overall.value };
   }
 
-  function drawTotal() {
-    const sum = rows.reduce((n, r) => n + (r.num.value === '' ? 0 : clamp(Number(r.num.value), r.sec.max)), 0);
+  function drawTotals() {
+    let sum = 0;
+    for (const g of groups) {
+      const part = g.parts.reduce((n, r) => n + (valueOf(r) || 0), 0);
+      g.sum.textContent = part;
+      sum += part;
+      for (const r of g.parts) r.band.textContent = bandOf(r.part, valueOf(r));
+    }
     q('[data-total]').textContent = sum;
     q('[data-percent]').textContent = `${Math.round((sum / total) * 100)}%`;
   }
 
   function changed() {
     error.textContent = '';
-    drawTotal();
+    drawTotals();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => onSave(collect()), 1200);
   }
 
   for (const r of rows) {
     r.num.addEventListener('input', () => {
-      if (r.num.value !== '' && Number(r.num.value) > r.sec.max) r.num.value = r.sec.max;
+      if (r.num.value !== '' && Number(r.num.value) > r.part.max) r.num.value = r.part.max;
       if (r.num.value !== '' && Number(r.num.value) < 0) r.num.value = 0;
-      r.range.value = r.num.value === '' ? 0 : r.num.value;
       changed();
     });
-    r.range.addEventListener('input', () => { r.num.value = r.range.value; changed(); });
-    r.note.addEventListener('input', changed);
   }
+  for (const g of groups) g.note.addEventListener('input', changed);
   overall.addEventListener('input', changed);
 
   q('[data-submit]').addEventListener('click', () => {
     const missing = rows.filter((r) => r.num.value === '');
     if (missing.length) {
-      error.textContent = `Give a mark for ${missing.map((r) => r.sec.name).join(', ')}.`;
+      error.textContent = `Give a mark for ${missing.map((r) => (r.sec.parts.length > 1 ? `${r.sec.name}: ${r.part.name}` : r.sec.name)).join(', ')}.`;
       missing[0].num.focus();
       return;
     }
@@ -119,22 +139,24 @@ export function makeSheet({ root, sections, total, onSave, onSubmit, onSkip }) {
      * still running. Filling in from saved marks happens only when the student
      * changes, never over what the examiner is typing.
      */
-    show(student, { canSubmit, hint, busy }) {
+    show(student, { canSubmit, hint, busy, eyebrow = 'Aiseolas', submitLabel = 'Submit sheet', skipLabel = 'Finish without marks' }) {
       if (student.id !== studentId) {
         studentId = student.id;
         clearTimeout(saveTimer);
         error.textContent = '';
         q('[data-name]').textContent = student.name;
         for (const r of rows) {
-          const v = student.marks?.scores?.[r.sec.key];
+          const v = student.marks?.scores?.[r.part.key];
           r.num.value = v === null || v === undefined ? '' : v;
-          r.range.value = v || 0;
-          r.note.value = student.marks?.feedback?.[r.sec.key] || '';
         }
+        for (const g of groups) g.note.value = student.marks?.feedback?.[g.sec.key] || '';
         overall.value = student.marks?.overall || '';
-        drawTotal();
+        drawTotals();
         q('.sheet-body').scrollTop = 0;
       }
+      q('[data-eyebrow]').textContent = eyebrow;
+      q('[data-submit]').textContent = submitLabel;
+      q('[data-skip]').textContent = skipLabel;
       q('[data-submit]').disabled = !canSubmit || busy;
       q('[data-skip]').hidden = !canSubmit;
       q('[data-hint]').textContent = hint;

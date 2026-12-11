@@ -59,7 +59,9 @@ $('#closed-examiner').addEventListener('click', toExaminer);
 function drawRooms(day) {
   $('#rooms-lead').textContent = day.isToday
     ? `${day.label}, today. Pick the room you are examining in.`
-    : `${day.label} is on ${day.when}. You can open your room now to try your camera and microphone.`;
+    : day.review
+      ? `${day.label}, ${day.when}. Pick the room you examined in to change your feedback sheets. They are emailed to the students at ${day.review}.`
+      : `${day.label} is on ${day.when}. You can open your room now to try your camera and microphone.`;
   $('#rooms').innerHTML = day.rooms.map((r) => `
     <button class="btn big" type="button" data-room="${r.number}" ${r.inUse ? 'disabled' : ''}>
       <span>Room ${r.number}${r.name ? `: ${esc(r.name)}` : ''}</span>
@@ -122,11 +124,14 @@ async function start() {
     return show('who');
   }
   $('#closed-title').textContent = 'There are no mock orals today';
-  $('#closed-text').textContent = info.next
-    ? `${info.next.label} is on ${info.next.when}. Come back to this page on the day, a few minutes before your time.`
-    : 'Check your email for the date of your mock oral.';
-  // Before the day an examiner can still open their room, to try a camera.
-  $('#closed-examiner').hidden = !info.next;
+  $('#closed-text').textContent = info.review
+    ? `Students: your feedback from ${info.review.label} is emailed to you at ${info.review.until}. Examiners: you can change your feedback sheets until then.`
+    : info.next
+      ? `${info.next.label} is on ${info.next.when}. Come back to this page on the day, a few minutes before your time.`
+      : 'Check your email for the date of your mock oral.';
+  // Before the day an examiner can open their room to try a camera, and the
+  // morning after they can come back to change a sheet.
+  $('#closed-examiner').hidden = !info.next && !info.review;
   show('closed');
 }
 

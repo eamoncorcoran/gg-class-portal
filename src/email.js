@@ -159,6 +159,10 @@ const PACE_INTERVAL = "interval '1 hour'";
    Counted over a rolling day rather than to midnight, so a burst at eleven at
    night is still covered at one in the morning. */
 const CEILING_EXEMPT = new Set(['transactional', 'deadline']);
+/* A mock oral day's feedback goes out in one go the next afternoon, eighty
+   emails that were asked for. They are left out of the count, or the day after
+   every mock the ceiling would hold back that evening's notices. */
+const MOCK_ORAL_FEEDBACK_SUBJECT = 'Your mock oral feedback';
 
 async function overDailyCeiling(priority) {
   if (CEILING_EXEMPT.has(priority)) return null;
@@ -166,7 +170,9 @@ async function overDailyCeiling(priority) {
   if (!Number.isFinite(limit) || limit <= 0) return null;
   const today = await one(
     `SELECT count(*)::int count FROM email_sends
-     WHERE status IN ('sent','simulated') AND created_at > now() - interval '24 hours'`,
+     WHERE status IN ('sent','simulated') AND created_at > now() - interval '24 hours'
+       AND subject <> $1`,
+    [MOCK_ORAL_FEEDBACK_SUBJECT],
   );
   if ((today?.count ?? 0) < limit) return null;
   console.warn(`Email ceiling reached: ${today.count} sent in 24 hours, limit ${limit}. Holding notices and announcements. Reminders and password resets are still going out.`);
@@ -874,29 +880,37 @@ export async function sendMockOralExaminerInvite({ examiner, label, date, url, d
 /* The report, sent the moment the examiner submits it. The PDF is attached
    where the email service can carry a file; either way the button opens the
    same report from the student's own booking page. */
-export async function sendMockOralReport({ student, label, examiner, total, outOf, pdf, fileName, manageUrl, bookingId }) {
+export async function sendMockOralReport({ student, label, examiner, marks, sections = [], total, outOf, pdf, fileName, bookingId }) {
   const firstName = String(student.name || '').split(' ')[0] || 'there';
-  const subject = 'Your mock oral report';
-  const percent = Math.round((total / outOf) * 100);
+  const subject = MOCK_ORAL_FEEDBACK_SUBJECT;
   const canAttach = (await getEmailConfig()).provider !== 'ghl_webhook';
-  const lines = [
-    `Well done on your mock oral${label ? ` (${label})` : ''}. Your examiner, ${examiner}, has finished your report.`,
-    `Your mark: ${total} out of ${outOf} (${percent}%).`,
-    canAttach
-      ? 'The full report is attached, with your mark and feedback for each part of the oral.'
-      : 'The full report has your mark and feedback for each part of the oral.',
-  ];
+  /* The feedback is in the email itself as well as in the PDF, so it is read
+     even where an attachment is not opened, or cannot be carried. */
+  const score = (key) => Number(marks?.scores?.[key]) || 0;
+  const parts = sections.map((section) => {
+    const sum = section.parts.reduce((n, part) => n + score(part.key), 0);
+    const detail = section.parts.length > 1
+      ? ` (${section.parts.map((part) => `${part.name} ${score(part.key)}/${part.max}`).join(', ')})` : '';
+    const note = String(marks?.feedback?.[section.key] || '').trim();
+    return `${section.name}: ${sum}/${section.max}${detail}${note ? `\n${note}` : ''}`;
+  });
+  const note = String(marks?.overall || '').trim();
+  const blocks = [
+    `Hi ${firstName},`,
+    `Well done on your mock oral${label ? ` (${label})` : ''}. Here is your feedback from your examiner, ${examiner}.`,
+    `Your mark: ${total} out of ${outOf}.`,
+    ...parts,
+    ...(note ? [`Aon nóta:\n${note}`] : []),
+    canAttach ? 'Your full feedback sheet is attached as a PDF.' : '',
+  ].filter(Boolean);
   return sendEmail({
     to: student.email,
     subject,
-    text: [`Hi ${firstName},`, '', ...lines.flatMap((line) => [line, '']),
-      ...(manageUrl ? [`See my report: ${manageUrl}`] : [])].join('\n'),
+    text: blocks.join('\n\n'),
     html: layout({
       title: subject,
-      preheader: `${total} out of ${outOf}. Your marks and feedback for each part.`,
-      body: paragraphsFrom(`Hi ${firstName},\n\n${lines.join('\n\n')}`),
-      buttonText: manageUrl ? 'See my report' : '',
-      buttonUrl: manageUrl,
+      preheader: `${total} out of ${outOf}. Your marks and your examiner's comments.`,
+      body: paragraphsFrom(blocks.join('\n\n')),
     }),
     attachments: canAttach ? [{ filename: fileName, content: pdf, contentType: 'application/pdf' }] : [],
     priority: 'transactional',
