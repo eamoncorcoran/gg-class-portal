@@ -760,8 +760,9 @@ export function reminderDue({ startsAt, createdAt, dayReminderFor, hourReminderF
   if (until <= 0 || until > 24 * HOUR) return null;
   const sentFor = (value) => value && new Date(value).getTime() === start;
 
-  if (until <= HOUR) {
-    if (sentFor(hourReminderFor) || made > start - 2 * HOUR) return null;
+  // Half an hour out (the column keeps its old name from when this was an hour).
+  if (until <= HOUR / 2) {
+    if (sentFor(hourReminderFor) || made > start - HOUR) return null;
     return 'hour';
   }
   // Inside three hours the hour reminder is next; a "tomorrow" email now is noise.

@@ -801,7 +801,7 @@ export async function sendMockOralReminder({ student, oral, when, now = new Date
     ? `Your mock oral starts at ${at}`
     : `Your mock oral is ${today ? 'today' : 'tomorrow'} at ${at}`;
   const before = when === 'hour'
-    ? [`Your mock oral starts at ${at}, about an hour from now.`]
+    ? [`Your mock oral starts at ${at}, about half an hour from now. Open your link and wait in the waiting room: your examiner brings you in when they are ready.`]
     : [`A reminder that your mock oral is ${today ? 'today' : 'tomorrow'} at ${at}.`];
   const { page, ...message } = oralMessage({
     student, oral,

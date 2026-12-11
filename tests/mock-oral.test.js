@@ -94,7 +94,7 @@ test('dropping an examiner moves their students to a free one at the same time',
   assert.equal(examinersNeeded([]), 0);
 });
 
-test('reminders: the day before and an hour before, never twice, never on top of the confirmation', () => {
+test('reminders: the day before and half an hour before, never twice, never on top of the confirmation', () => {
   const start = new Date('2027-03-13T10:20:00Z');
   const hoursBefore = (hours) => new Date(start.getTime() - hours * 3600 * 1000);
   const longAgo = hoursBefore(24 * 14);
@@ -104,14 +104,15 @@ test('reminders: the day before and an hour before, never twice, never on top of
   assert.equal(reminderDue(booking, hoursBefore(24)), 'day');
   assert.equal(reminderDue(booking, hoursBefore(10)), 'day', 'still owed if the first cycle was missed');
   assert.equal(reminderDue(booking, hoursBefore(2)), null, 'not a "tomorrow" email two hours out');
-  assert.equal(reminderDue(booking, hoursBefore(1)), 'hour');
+  assert.equal(reminderDue(booking, hoursBefore(1)), null, 'an hour out is still too early');
+  assert.equal(reminderDue(booking, hoursBefore(0.5)), 'hour');
   assert.equal(reminderDue(booking, hoursBefore(0.2)), 'hour');
   assert.equal(reminderDue(booking, hoursBefore(0)), null, 'nothing once it has started');
   assert.equal(reminderDue(booking, hoursBefore(-1)), null);
 
   assert.equal(reminderDue({ ...booking, dayReminderFor: start }, hoursBefore(20)), null, 'sent once');
-  assert.equal(reminderDue({ ...booking, hourReminderFor: start }, hoursBefore(0.5)), null, 'sent once');
-  assert.equal(reminderDue({ ...booking, dayReminderFor: start }, hoursBefore(0.5)), 'hour');
+  assert.equal(reminderDue({ ...booking, hourReminderFor: start }, hoursBefore(0.4)), null, 'sent once');
+  assert.equal(reminderDue({ ...booking, dayReminderFor: start }, hoursBefore(0.4)), 'hour');
 
   // The oral moved to another date: the reminders sent for the old time do not count.
   const old = new Date('2027-03-06T10:20:00Z');
@@ -119,8 +120,8 @@ test('reminders: the day before and an hour before, never twice, never on top of
 
   // Booked this morning for this afternoon: the confirmation said it all.
   assert.equal(reminderDue({ ...booking, createdAt: hoursBefore(5) }, hoursBefore(4)), null);
-  assert.equal(reminderDue({ ...booking, createdAt: hoursBefore(5) }, hoursBefore(1)), 'hour');
-  assert.equal(reminderDue({ ...booking, createdAt: hoursBefore(1.5) }, hoursBefore(1)), null);
+  assert.equal(reminderDue({ ...booking, createdAt: hoursBefore(5) }, hoursBefore(0.5)), 'hour');
+  assert.equal(reminderDue({ ...booking, createdAt: hoursBefore(0.75) }, hoursBefore(0.5)), null);
 });
 
 test('a reminder is claimed before it is sent and handed back if the send fails', () => {
