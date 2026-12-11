@@ -820,6 +820,29 @@ export async function sendMockOralReminder({ student, oral, when, now = new Date
 
 /* Sent by the teacher from the day's page, once the examiners' links are in:
    everything a student needs for the day, in one email. */
+/* The day before, after the times were moved: every student is asked to check
+   theirs, and told how the oral in the portal works. The day's note is left
+   out: it may describe an older arrangement. */
+export async function sendMockOralTimeCheck({ student, oral }) {
+  const { page, ...message } = oralMessage({
+    student, oral: { ...oral, note: '' },
+    type: 'mock_oral_time_check',
+    subject: 'Important: Check your mock oral time',
+    preheader: `${oralTimes(oral)} with ${oralExaminer(oral)}. Some times have changed.`,
+    before: [`Your mock oral is tomorrow, ${oralDay(oral)}. Some times have changed since you booked, so please check yours below.`],
+    after: [
+      'How to join',
+      `1. Open your link a few minutes before your time. If you lose it, go to ${config.appUrl}/mock-oral/join and type your name and the email you booked with.`,
+      '2. You land in the waiting room. Practice questions appear while you wait.',
+      '3. Your examiner brings you into the call when they are ready. Have your camera and microphone on and be somewhere quiet.',
+      '4. The oral is about 8 minutes, sraith pictiúr then comhrá, with 2 to 3 minutes of feedback after. Written feedback is emailed to you at 3pm the next day.',
+      'If you cannot make it, cancel with the button below so somebody else can have the place.',
+    ],
+    buttonText: 'View or cancel my booking',
+  });
+  return sendEmail({ ...message, html: layout({ ...page }) });
+}
+
 export async function sendMockOralDetails({ student, oral }) {
   const { page, ...message } = oralMessage({
     student, oral,

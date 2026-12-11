@@ -7,7 +7,7 @@ import { requireAdmin, requireAuth, requireStudent } from '../session.js';
 import { getSetting, setSetting } from '../settings.js';
 import {
   MAX_EXAMINERS, SLOTS_PER_EXAMINER, adminDay, adminOverview, book, bookedDayIds, cancel, createDay, dayCsv,
-  deleteDay, emailDetails, publicBooking, publicView, setExaminer, studentView, updateDay,
+  deleteDay, emailDetails, emailTimeCheck, publicBooking, publicView, setExaminer, studentView, updateDay,
 } from '../mockoral.js';
 
 /* Mock oral booking: the student's page, and the teacher's setup behind it. */
@@ -203,6 +203,13 @@ router.delete('/admin/bookings/:id', requireAdmin, asyncRoute(async (req, res) =
   res.json({ cancelled: result.cancelled, emailed: result.emailed });
 }));
 
+router.post('/admin/days/:id/email-time-check', requireAdmin, asyncRoute(async (req, res) => {
+  if (!uuid.safeParse(req.params.id).success) return res.status(404).json({ error: 'That mock oral day is no longer there.' });
+  const result = await emailTimeCheck({ dayId: req.params.id });
+  await audit({ actorId: req.user.id, action: 'mock_oral.time_check_emailed', entityType: 'mock_oral_day', entityId: req.params.id,
+    metadata: result, ip: req.ip });
+  res.json(result);
+}));
 router.post('/admin/days/:id/email-details', requireAdmin, asyncRoute(async (req, res) => {
   if (!uuid.safeParse(req.params.id).success) return res.status(404).json({ error: 'That mock oral day is no longer there.' });
   const result = await emailDetails({ dayId: req.params.id });

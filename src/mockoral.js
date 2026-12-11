@@ -5,7 +5,7 @@ import { randomToken } from './security.js';
 import { getSetting } from './settings.js';
 import {
   sendMockOralCancelled, sendMockOralChanged, sendMockOralConfirmation,
-  sendMockOralDetails, sendMockOralReminder,
+  sendMockOralDetails, sendMockOralReminder, sendMockOralTimeCheck,
 } from './email.js';
 
 /* Mock oral booking.
@@ -707,6 +707,17 @@ export async function emailDetails({ dayId }) {
   let emailed = 0;
   for (const row of rows.rows) {
     if (await tell(() => sendMockOralDetails({ student: studentFrom(row), oral: oralFrom(row) }), 'details')) emailed += 1;
+  }
+  return { students: rows.rows.length, emailed };
+}
+
+/* The same list, told to check their time: sent after a day was rearranged. */
+export async function emailTimeCheck({ dayId }) {
+  const rows = await query(
+    `${BOOKING_SELECT} WHERE b.day_id=$1 AND b.status='booked' AND b.starts_at > now() ORDER BY b.slot, b.examiner`, [dayId]);
+  let emailed = 0;
+  for (const row of rows.rows) {
+    if (await tell(() => sendMockOralTimeCheck({ student: studentFrom(row), oral: oralFrom(row) }), 'time check')) emailed += 1;
   }
   return { students: rows.rows.length, emailed };
 }
