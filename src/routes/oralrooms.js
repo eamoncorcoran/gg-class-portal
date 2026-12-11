@@ -5,7 +5,7 @@ import { audit } from '../audit.js';
 import { asyncRoute } from '../middleware.js';
 import { requireAdmin, requireAuth } from '../session.js';
 import {
-  addWalkIn, adminState, adminStream, admit, endOral, examinerArrival, examinerCodeOk, examinerCodeSet, inviteExaminers,
+  addWalkIn, adminState, adminStream, admit, endOral, examinerArrival, examinerCodeOk, examinerCodeSet, inviteExaminers, setExaminerCode,
   joinAsExaminer, joinAsStudent, joinExaminerRooms, joinInfo, openStream, reportPdf, resendReport,
   saveMarks, say, sendBack, setExaminerContact, setExaminerName, setRoomsOn, studentArrival,
   answerSurvey, finishedSheet, reviseMarks, showSraith, sraithFile, submitMarks, surveyCsv, videoCheck, videoPass, whoIs,
@@ -218,11 +218,11 @@ join.post('/student', asyncRoute(async (req, res) => {
   res.json({ link: `/mock-oral/room?b=${joined.token}`, token: joined.token });
 }));
 
-const examinerCode = (req, res, next) => {
-  if (!examinerCodeSet()) return res.status(503).json({ error: 'The examiners\' code is not set up yet. Use the link in your invitation email.' });
-  if (!examinerCodeOk(req.body?.code)) return res.status(403).json({ error: 'That code is not right. Check it and try again.' });
+const examinerCode = asyncRoute(async (req, res, next) => {
+  if (!(await examinerCodeSet())) return res.status(503).json({ error: 'The examiners\' code is not set up yet. Use the link in your invitation email.' });
+  if (!(await examinerCodeOk(req.body?.code))) return res.status(403).json({ error: 'That code is not right. Check it and try again.' });
   next();
-};
+});
 
 join.post('/examiner', codeLimiter, examinerCode, asyncRoute(async (_req, res) => {
   res.json(await joinExaminerRooms());
@@ -243,6 +243,14 @@ router.use('/public/join', join);
 
 const admin = express.Router();
 admin.use(requireAuth, requireAdmin);
+
+/* The examiners' code, set here rather than in the environment. Empty goes
+   back to the environment's. */
+admin.put('/examiner-code', asyncRoute(async (req, res) => {
+  const result = await setExaminerCode(req.body?.code, req.user.id);
+  await audit({ actorId: req.user.id, action: 'mock_oral.examiner_code_set', entityType: 'settings', entityId: 'mockOralExaminerCode', metadata: result, ip: req.ip });
+  res.json(result);
+}));
 admin.param('id', (req, res, next, value) => (uuid.safeParse(value).success
   ? next() : res.status(404).json({ error: 'That mock oral day is no longer there.' })));
 

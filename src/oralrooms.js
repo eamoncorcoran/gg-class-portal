@@ -1,5 +1,6 @@
 import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { config } from './config.js';
+import { getSetting, setSetting } from './settings.js';
 import { one, query } from './db.js';
 import { randomToken, safeEqual } from './security.js';
 import { DAY_NUMBER, SLOTS, mockLabel, reportSendsAt, roomUrl, slotStartsAt, todayInIreland } from './mockoral.js';
@@ -976,9 +977,23 @@ export function matchBooking(bookings, { name, email }) {
   return byName.length === 1 ? byName[0] : null;
 }
 
-export const examinerCodeSet = () => config.mockOralExaminerCode.length >= 4;
-export function examinerCodeOk(code) {
-  return examinerCodeSet() && safeEqual(String(code || '').trim(), config.mockOralExaminerCode);
+/* The examiners' code: what the teacher set in the portal, else the one in the
+   environment. Four characters at least, or there is no code. */
+async function examinerCode() {
+  const saved = String((await getSetting('mockOralExaminerCode', '')) || '').trim();
+  const code = saved || config.mockOralExaminerCode;
+  return code.length >= 4 ? code : '';
+}
+export const examinerCodeSet = async () => Boolean(await examinerCode());
+export async function examinerCodeOk(code) {
+  const want = await examinerCode();
+  return Boolean(want) && safeEqual(String(code || '').trim(), want);
+}
+export async function setExaminerCode(code, actorId) {
+  const clean = String(code || '').trim();
+  if (clean && (clean.length < 4 || clean.length > 32)) fail(400, 'The examiners\' code is between 4 and 32 characters.');
+  await setSetting('mockOralExaminerCode', clean, actorId);
+  return { examinerCode: Boolean(clean || config.mockOralExaminerCode.length >= 4) };
 }
 
 /* Today's mock oral day with rooms, and the next one after it. */
@@ -1014,7 +1029,7 @@ export async function joinInfo(now = new Date()) {
     next: strip(next),
     // Yesterday's orals, while an examiner can still change a sheet.
     review: review ? { ...strip(review), until: sendsAtWords(review.date) } : null,
-    examinerCode: examinerCodeSet(),
+    examinerCode: await examinerCodeSet(),
     videoReady: livekitReady(),
   };
 }
