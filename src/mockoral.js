@@ -763,8 +763,9 @@ export function reminderDue({ startsAt, createdAt, dayReminderFor, hourReminderF
    the send fails or is held, so it is tried again while it is still due. */
 export async function runMockOralReminders(now = new Date()) {
   const due = await query(
-    `SELECT b.id, b.starts_at, b.created_at, b.day_reminder_for, b.hour_reminder_for
+    `SELECT b.id, b.starts_at, b.created_at, b.day_reminder_for, b.hour_reminder_for, d.day_reminder_off
      FROM mock_oral_bookings b
+     JOIN mock_oral_days d ON d.id=b.day_id
      LEFT JOIN users u ON u.id=b.student_id
      WHERE b.status='booked' AND b.starts_at > $1 AND b.starts_at <= $1::timestamptz + interval '24 hours'
        -- Somebody an examiner has already brought in, early, has no use for "your oral starts in an hour".
@@ -779,6 +780,8 @@ export async function runMockOralReminders(now = new Date()) {
       dayReminderFor: booking.day_reminder_for, hourReminderFor: booking.hour_reminder_for,
     }, now);
     if (!when) continue;
+    // The teacher has called off the day-before reminder for this day. The hour-before one still goes.
+    if (when === 'day' && booking.day_reminder_off) continue;
     const column = when === 'hour' ? 'hour_reminder_for' : 'day_reminder_for';
     const claimed = await one(
       `UPDATE mock_oral_bookings SET ${column}=starts_at
