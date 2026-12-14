@@ -6,7 +6,7 @@ import { asyncRoute } from '../middleware.js';
 import { requireAdmin, requireAuth } from '../session.js';
 import {
   addWalkIn, adminState, adminStream, admit, endOral, examinerArrival, examinerCodeOk, examinerCodeSet, inviteExaminers, setExaminerCode,
-  joinAsExaminer, joinAsStudent, joinExaminerRooms, joinInfo, openStream, reportPdf, resendReport,
+  joinAsExaminer, joinAsStudent, joinExaminerRooms, joinInfo, openStream, reportPdf, resendReport, daySheets,
   saveMarks, say, sendBack, setExaminerContact, setExaminerName, setRoomsOn, studentArrival,
   answerSurvey, finishedSheet, reviseMarks, showSraith, sraithFile, submitMarks, surveyCsv, videoCheck, videoPass, whoIs,
 } from '../oralrooms.js';
@@ -266,6 +266,11 @@ admin.get('/:id/survey.csv', asyncRoute(async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Disposition', `attachment; filename="${label.replace(/[^A-Za-z0-9 ]/g, '')} exit survey.csv"`);
   res.end(csv);
+}));
+
+admin.get('/:id/sheets', asyncRoute(async (req, res) => {
+  if (!uuid.safeParse(req.params.id).success) return res.status(404).json({ error: 'That mock oral day is no longer there.' });
+  res.json(await daySheets(req.params.id));
 }));
 
 admin.get('/:id', asyncRoute(async (req, res) => {

@@ -126,7 +126,7 @@ async function readDay(dayId) {
     examiners = await read();
   }
   const bookings = await query(
-    `SELECT b.id, b.slot, b.examiner, b.room_status, b.room_examiner, b.admitted_at, b.ended_at,
+    `SELECT b.id, b.slot, b.examiner, b.room_status, b.room_examiner, b.admitted_at, b.ended_at, b.starts_at,
             b.room_chat, b.marks, b.marks_submitted_at, b.report_emailed_at,
             b.room_sraith, b.exit_survey, b.exit_survey_at, b.report_attempts,
             COALESCE(NULLIF(b.name,''), u.name, '') name,
@@ -848,6 +848,32 @@ export async function adminState(dayId) {
   const day = await dayFor(dayId, { fresh: true });
   if (!day) fail(404, 'That mock oral day is no longer there.');
   return adminView(day, liveDay(dayId));
+}
+
+/* Every finished oral of a day as data, for the teacher: when it was due, when
+   it started and ended, the sheet, the survey. */
+export async function daySheets(dayId) {
+  const day = await dayFor(dayId, { fresh: true });
+  if (!day) fail(404, 'That mock oral day is no longer there.');
+  return {
+    title: day.label,
+    date: day.date,
+    examiners: Array.from(day.examiners.values()).map((row) => ({ number: row.number, name: row.name || '' })),
+    orals: day.bookings
+      .filter((booking) => booking.room_status === 'done')
+      .map((booking) => ({
+        name: booking.name,
+        bookedWith: booking.examiner,
+        roomNo: booking.room_examiner,
+        start: SLOTS[booking.slot - 1]?.start || '',
+        startsAt: booking.starts_at ? new Date(booking.starts_at).toISOString() : null,
+        admittedAt: booking.admitted_at ? new Date(booking.admitted_at).toISOString() : null,
+        endedAt: booking.ended_at ? new Date(booking.ended_at).toISOString() : null,
+        marks: booking.marks_submitted_at ? booking.marks : null,
+        total: booking.marks_submitted_at ? marksTotal(booking.marks) : null,
+        survey: booking.exit_survey_at ? booking.exit_survey : null,
+      })),
+  };
 }
 
 export async function setRoomsOn(dayId, on) {
