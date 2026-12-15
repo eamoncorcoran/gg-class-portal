@@ -253,7 +253,6 @@ function personView(live, personId) {
     now: Date.now(),
     session: publicSession(live.session),
     videoReady: videoReady(),
-    here: [...live.people.keys()].filter((id) => isOnline(live, id)).length,
     me: person ? { id: person.id, name: person.name, ready: live.ready.has(personId), surveyDone: Boolean(person.survey_at) } : null,
     group: group ? {
       id: group.id,
@@ -334,10 +333,14 @@ export async function openStream(req, res, who) {
 setInterval(() => {
   for (const [id, live] of lives) {
     if (!live.streams.size) continue;
-    for (const [, open] of live.streams) for (const stream of open) { try { stream.res.write(': ping\n\n'); } catch { /* closing */ } }
+    /* A named event rather than a comment, so the page can tell a quiet
+       connection from a dead one: a phone that slept can come back holding a
+       connection that will never speak again. */
+    const beat = `event: beat\ndata: ${Date.now()}\n\n`;
+    for (const [, open] of live.streams) for (const stream of open) { try { stream.res.write(beat); } catch { /* closing */ } }
     if (Date.now() - live.readAt > REREAD_MS) liveFor(id).then(() => changed(id)).catch(() => {});
   }
-}, 20 * 1000).unref();
+}, 10 * 1000).unref();
 
 /* --------------------------------------------------------- coming in */
 

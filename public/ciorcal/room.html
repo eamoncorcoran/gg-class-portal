@@ -4,175 +4,209 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
   <title>Ciorcal Cainte</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/oral/style.css">
-  <link rel="stylesheet" href="/ciorcal/ciorcal.css">
-  <script src="/oral/livekit-client.js"></script>
+  <link rel="stylesheet" href="/ciorcal/room.css">
+  <script src="/oral/livekit-client.js" defer></script>
   <script type="module" src="/ciorcal/room.js"></script>
 </head>
 <body>
   <header class="top">
-    <img src="/oral/logo.webp" alt="Gaeilgeoir Guides">
-    <div>
-      <div class="title" id="title">Ciorcal Cainte</div>
-      <div class="sub" id="sub" hidden></div>
-    </div>
-    <div class="spacer"></div>
-    <span class="pill green cc-here" id="here" hidden><span class="dot on"></span><span id="here-n"></span></span>
+    <img class="logo" src="/oral/logo.webp" alt="Gaeilgeoir Guides" width="46" height="30">
+    <div class="top-title" id="title">Ciorcal Cainte</div>
+    <div class="top-now" id="now" hidden></div>
   </header>
+  <!-- the evening as one line: what is done, where we are, what is to come -->
+  <div class="rail" id="rail" hidden aria-hidden="true"></div>
+
+  <div class="strip" id="net" role="status" hidden>You are offline. Reconnecting…</div>
+  <div class="strip warn" id="inapp" hidden>
+    <span>This page needs your camera, which this app's built-in browser may block. Open it in <b id="inapp-which">Safari or Chrome</b>.</span>
+    <button class="btn small" id="inapp-copy" type="button">Copy link</button>
+  </div>
+
+  <noscript><div class="page"><div class="card center"><h1>Turn on JavaScript</h1><p class="lead">This page needs JavaScript to run. Turn it on in your browser and reload.</p></div></div></noscript>
 
   <!-- nothing planned -->
-  <main class="narrow" id="view-none" hidden>
-    <div class="card stack center">
+  <main class="page view" id="view-none" hidden>
+    <div class="card center stack">
       <h1>No ciorcal cainte right now</h1>
-      <p class="lead" style="margin-top:0">There is none planned at the moment. Check back when you have been sent a date.</p>
+      <p class="lead">There is none planned at the moment. Check back when you have been sent a date.</p>
     </div>
   </main>
 
   <!-- 1. who you are -->
-  <main class="narrow stack" id="view-join" hidden>
-    <div>
+  <main class="page view" id="view-join" hidden>
+    <div class="join-head">
+      <div class="ring small" aria-hidden="true">
+        <div class="orbit"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="bubble a"><span></span><span></span><span></span></div>
+        <div class="bubble b"><span></span><span></span><span></span></div>
+      </div>
       <h1 id="join-title">Ciorcal Cainte</h1>
       <p class="lead" id="join-when"></p>
     </div>
     <form class="card stack" id="join-form" novalidate>
       <label class="field"><span>Your name</span>
-        <input class="input" id="join-name" autocomplete="name" maxlength="80" required></label>
+        <input class="input" id="join-name" name="name" autocomplete="name" autocapitalize="words" maxlength="80" enterkeyhint="next" required></label>
       <label class="field"><span>Your email</span>
-        <input class="input" id="join-email" type="email" autocomplete="email" inputmode="email" maxlength="200" required></label>
+        <input class="input" id="join-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="200" enterkeyhint="go" required></label>
       <p class="error" id="join-error" role="alert"></p>
       <button class="btn primary big" id="join-go" type="submit">Join the waiting room</button>
-      <p class="muted small center">You will chat in pairs on camera. Your browser will ask to use your camera and microphone. Choose Allow.</p>
     </form>
+    <ul class="how" id="join-how">
+      <li><span class="how-ic" data-ic="cam"></span><span>You chat in pairs, on camera. Your browser will ask to use your camera and microphone. Choose <b>Allow</b>.</span></li>
+      <li><span class="how-ic" data-ic="clock"></span><span id="join-length">Everything starts by itself. Just stay on the page.</span></li>
+    </ul>
   </main>
 
   <!-- 2. the waiting room -->
-  <main class="cc-lobby" id="view-lobby" hidden>
-    <section class="cc-hero">
-      <div class="cc-ring" aria-hidden="true">
-        <div class="orbit">
-          <i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i>
-          <i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i>
-        </div>
-        <div class="bubble-a"><span></span><span></span><span></span></div>
-        <div class="bubble-b"><span></span><span></span><span></span></div>
+  <main class="lobby view" id="view-lobby" hidden>
+    <section class="hero">
+      <div class="ring" aria-hidden="true">
+        <div class="orbit"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="bubble a"><span></span><span></span><span></span></div>
+        <div class="bubble b"><span></span><span></span><span></span></div>
       </div>
       <h1>We are starting soon</h1>
       <p class="lead">Fáilte! Stay on this page. Everything starts by itself.</p>
-      <div class="cc-count"><span>Starting in</span><b id="lobby-count">00:00</b></div>
-    </section>
-
-    <section class="card stack think">
-      <p class="think-lead">A few phrases to have ready for your chats.</p>
-      <div class="think-q" id="think" aria-live="off">
-        <div class="think-ga" id="think-ga" lang="ga"></div>
-        <div class="think-en" id="think-en"></div>
+      <div class="count" role="timer" aria-label="Time until the start">
+        <span class="count-label">Starting in</span>
+        <span class="count-digits" id="lobby-count">0:00</span>
       </div>
-      <div class="think-dots" id="think-dots" aria-hidden="true"></div>
     </section>
 
-    <section class="card stack" id="media-card">
-      <h2>Your camera and microphone</h2>
+    <section class="card media" id="media-card">
+      <div class="media-head">
+        <h2>Camera and microphone</h2>
+        <div class="checks">
+          <span class="check" id="check-cam">Camera</span>
+          <span class="check" id="check-mic">Microphone</span>
+        </div>
+      </div>
       <div class="preview">
         <video id="preview" autoplay muted playsinline></video>
-        <div class="msg" id="preview-msg">Checking your camera</div>
+        <div class="preview-msg" id="preview-msg">Checking your camera</div>
+        <div class="meter" id="meter-wrap" hidden aria-hidden="true"><i id="meter"></i></div>
       </div>
-      <div class="checks">
-        <span class="check" id="check-cam">Camera</span>
-        <span class="check" id="check-mic">Microphone</span>
+      <p class="fine" id="media-ok" hidden>You are all set. Nobody can see or hear you until the chats begin.</p>
+      <div class="warnbox" id="media-warn" hidden>
+        <b id="media-why">Your camera and microphone are not working</b>
+        <span id="media-fix">You need both to join the chats. Allow them for this page in your browser, then press Try again.</span>
+        <button class="btn primary" id="media-retry" type="button">Try again</button>
       </div>
-      <div id="meter-wrap" hidden>
-        <div class="small muted" style="margin-bottom:6px">Say something. The bar moves when your microphone hears you.</div>
-        <div class="meter"><i id="meter"></i></div>
+    </section>
+
+    <section class="card phrases">
+      <p class="eyebrow">A few phrases to have ready</p>
+      <div class="phrase" id="think" aria-live="off">
+        <div class="phrase-ga" id="think-ga" lang="ga"></div>
+        <div class="phrase-en" id="think-en"></div>
       </div>
-      <p class="notice" id="media-warn" hidden>You need both your camera and your microphone to join the chats. Allow them for this page in your browser, then press Try again.</p>
-      <button class="btn" id="media-retry" type="button" hidden>Try again</button>
-      <p class="cc-rule" id="media-ok" hidden>You are all set. Nobody can see or hear you until the chats begin.</p>
+      <div class="dots" id="think-dots" aria-hidden="true"></div>
     </section>
   </main>
 
   <!-- 3. the opening and closing videos -->
-  <div class="cc-video" id="view-video" hidden>
-    <video id="clip" playsinline preload="auto"></video>
-    <div class="wait" id="clip-wait" hidden></div>
-    <button class="btn primary sound" id="clip-sound" type="button" hidden>Tap to turn the sound on</button>
+  <div class="cinema view" id="view-video" hidden>
+    <video id="clip" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+    <div class="cinema-chip" id="clip-next" hidden></div>
+    <div class="cinema-msg" id="clip-wait" hidden></div>
+    <button class="btn primary big cinema-btn" id="clip-sound" type="button" hidden>Tap to turn the sound on</button>
   </div>
 
   <!-- camera or microphone not working when the chats are on -->
-  <main class="narrow" id="view-gate" hidden>
+  <main class="page view" id="view-gate" hidden>
     <div class="card stack">
-      <h1 style="font-size:24px">Turn on your camera and microphone</h1>
-      <p class="lead" style="margin-top:0">The chats have started, but you cannot join one until both are working. Allow the camera and microphone for this page in your browser, then press Try again.</p>
+      <div class="gate-ic" data-ic="camoff" aria-hidden="true"></div>
+      <h1 class="h-mid" id="gate-why">Turn on your camera and microphone</h1>
+      <p class="lead" id="gate-fix">The chats have started, but you cannot join one until both are working. Allow the camera and microphone for this page in your browser, then press Try again.</p>
       <div class="checks">
         <span class="check" id="gate-cam">Camera</span>
         <span class="check" id="gate-mic">Microphone</span>
       </div>
       <button class="btn primary big" id="gate-retry" type="button">Try again</button>
-      <p class="muted small center">Look for a camera icon in the address bar, or open your browser's settings for this site. On a phone, check the browser is allowed to use the camera in your phone's settings.</p>
+      <p class="fine center">You will be put straight into a chat as soon as they work.</p>
     </div>
   </main>
 
   <!-- 4. a chat -->
-  <div class="cc-chat" id="view-chat" hidden>
-    <div class="cc-main">
-      <div class="cc-stage" id="stage">
-        <div class="cc-tiles" id="tiles" data-count="1"></div>
-        <video class="pip" id="local" autoplay muted playsinline hidden></video>
-        <div class="cc-clock" id="clock"><span id="clock-label"></span><b id="clock-time"></b></div>
-        <div class="cc-wrap" id="wrap" hidden><small>Time is up</small><b id="wrap-time">30</b><span>Finish what you are saying</span></div>
-        <div class="cc-toast" id="toast" hidden></div>
-        <div class="cc-note" id="note" hidden><div><span class="pulse" style="display:block"></span><b id="note-title"></b><span id="note-text"></span></div></div>
+  <div class="chat view" id="view-chat" hidden>
+    <div class="stage" id="stage">
+      <div class="tiles" id="tiles" data-count="1"></div>
+      <video class="pip" id="local" autoplay muted playsinline hidden></video>
+
+      <div class="clock" id="clock">
+        <svg class="clock-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11"/><circle id="clock-arc" cx="14" cy="14" r="11"/></svg>
+        <span id="clock-label"></span><b id="clock-time"></b>
       </div>
-      <div class="bar">
-        <button class="ctl" id="mic" type="button"><span class="ic"></span><span class="lb">Mute</span></button>
-        <button class="ctl on" id="hear" type="button" hidden>Tap to hear your partner</button>
+
+      <div class="wrap" id="wrap" hidden>
+        <small>Time is up</small>
+        <b id="wrap-time">30</b>
+        <span>Finish what you are saying</span>
+      </div>
+      <div class="toast" id="toast" hidden></div>
+      <div class="note" id="note" hidden>
+        <div><span class="spinner" aria-hidden="true"></span><b id="note-title"></b><span id="note-text"></span></div>
+      </div>
+
+      <div class="controls">
+        <button class="ctl" id="mic" type="button" aria-pressed="false"><span class="ic"></span><span class="lb">Mute</span></button>
+        <button class="ctl accent" id="hear" type="button" hidden>Tap to hear your partner</button>
+        <button class="ctl only-small" id="sheet-open" type="button" aria-controls="side" aria-expanded="false"><span class="ic" data-ic="list"></span><span class="lb">Questions</span></button>
       </div>
     </div>
-    <aside class="cc-side" aria-label="Questions">
-      <div class="cc-side-head">
-        <h2>Questions for this chat</h2>
-        <p>Tap a question for some sentences to help you.</p>
+
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="side" id="side" aria-label="Possible questions">
+      <button class="grab" id="sheet-close" type="button" aria-label="Close the questions"><i></i></button>
+      <div class="side-head">
+        <h2>Possible Questions</h2>
+        <p>Tap a question for sentences to help you.</p>
       </div>
-      <div class="cc-qs" id="questions"></div>
-      <div class="cc-side-foot">
-        <p class="error" id="move-error" role="alert"></p>
-        <button class="btn" id="move" type="button">Move me to a new group</button>
+      <div class="qs" id="questions"></div>
+      <div class="side-foot">
+        <p class="error center" id="move-error" role="alert"></p>
+        <button class="btn" id="move" type="button"><span class="ic" data-ic="swap"></span>Move me to a new group</button>
       </div>
     </aside>
   </div>
 
   <!-- 5. between chats -->
-  <div class="cc-gap" id="view-gap" hidden>
-    <div>
+  <div class="gap view" id="view-gap" hidden>
+    <div class="gap-in">
+      <div class="shuffle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <h1 id="gap-title">Starting next chat</h1>
-      <div class="cc-steps" id="gap-steps"></div>
+      <div class="steps" id="gap-steps"></div>
       <p class="tally" id="gap-tally"></p>
       <p class="lead" id="gap-text"></p>
     </div>
   </div>
 
   <!-- 6. the survey -->
-  <main class="narrow stack" id="view-survey" hidden>
-    <div class="card stack center">
-      <div class="done-tick"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+  <main class="page view" id="view-survey" hidden>
+    <div class="done-head">
+      <div class="tick" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
       <h1>Maith thú!</h1>
-      <p class="lead" style="margin-top:0">That is the ciorcal cainte finished. Well done for taking part.</p>
+      <p class="lead">That is the ciorcal cainte finished. Well done for taking part.</p>
     </div>
     <form class="card stack" id="survey" novalidate>
       <div>
         <h2>Before you go</h2>
-        <p class="lead" style="margin-top:4px">Four quick questions. It takes a minute.</p>
+        <p class="fine">Four quick questions. It takes a minute.</p>
       </div>
       <label class="field"><span>What was the best part of today?</span>
         <textarea class="input" id="s-best" rows="2" maxlength="1500"></textarea></label>
       <label class="field"><span>One word or phrase you picked up?</span>
         <textarea class="input" id="s-learned" rows="2" maxlength="1500"></textarea></label>
-      <fieldset class="field yesno">
+      <fieldset class="field choice">
         <legend>Would you come to another ciorcal cainte?</legend>
-        <div class="yesno-row">
+        <div class="choice-row">
           <label><input type="radio" name="s-again" value="yes"><span>Yes</span></label>
           <label><input type="radio" name="s-again" value="no"><span>No</span></label>
         </div>
@@ -182,16 +216,16 @@
       <p class="error" id="survey-error" role="alert"></p>
       <button class="btn primary big" id="survey-go" type="submit">Send my answers</button>
     </form>
-    <div class="card stack center" id="survey-thanks" hidden>
+    <div class="card center stack" id="survey-thanks" hidden>
       <h2>Go raibh maith agat</h2>
-      <p class="lead" style="margin-top:0">Your answers are in. You can close this page now.</p>
+      <p class="lead">Your answers are in. You can close this page now.</p>
     </div>
   </main>
 
-  <main class="narrow" id="view-over" hidden>
-    <div class="card stack center">
+  <main class="page view" id="view-over" hidden>
+    <div class="card center stack">
       <h1>This ciorcal cainte is over</h1>
-      <p class="lead" style="margin-top:0">Thanks for coming. You can close this page.</p>
+      <p class="lead">Thanks for coming. You can close this page.</p>
     </div>
   </main>
 </body>
