@@ -92,7 +92,7 @@ function show(name) {
   for (const v of views) $(`#view-${v}`).hidden = v !== name;
   // The videos, the chats and the change of partners fill the window; everything else is a page that scrolls.
   const full = ['video', 'chat', 'gap'].includes(name);
-  document.body.className = full ? `full${name === 'gap' ? ' light' : ''}${name === 'chat' ? ' chatting' : ''}` : '';
+  document.body.className = full ? 'full' : '';
   if (name === 'lobby') startPhrases(); else stopPhrases();
   if (name !== 'chat') closeSheet();
   if (!full) window.scrollTo(0, 0);
@@ -560,6 +560,8 @@ $('#questions').addEventListener('click', (ev) => {
   if (!box || box.classList.contains('plain')) return;
   const open = box.classList.toggle('open');
   button.setAttribute('aria-expanded', String(open));
+  // On a short screen the sentences can open below the fold of the list: bring them into view.
+  if (open) setTimeout(() => { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { box.scrollIntoView(false); } }, 300);
 });
 
 let lastMembers = null;
