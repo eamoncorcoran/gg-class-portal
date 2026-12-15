@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ciorcal Cainte</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/oral/style.css">
+  <link rel="stylesheet" href="/ciorcal/ciorcal.css">
+  <script type="module" src="/ciorcal/manage.js"></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/oral/logo.webp" alt="Gaeilgeoir Guides">
+    <div>
+      <div class="title">Ciorcal Cainte</div>
+      <div class="sub">Set it up once. It runs by itself at the time you choose.</div>
+    </div>
+    <div class="spacer"></div>
+    <a class="btn small" href="/">Back to the portal</a>
+  </header>
+
+  <main class="cc-host">
+    <p class="error" id="error" role="alert"></p>
+
+    <!-- the list -->
+    <div id="view-list" class="stack">
+      <section class="card stack">
+        <div>
+          <h2>The link to send</h2>
+          <p class="muted small" style="margin-top:4px">One link for everybody, every time. It always opens the next ciorcal cainte.</p>
+        </div>
+        <div class="cc-linkrow">
+          <code id="link"></code>
+          <button class="btn" id="link-copy" type="button">Copy link</button>
+          <span class="pill" id="video-pill"></span>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <h2>Your ciorcail</h2>
+          <div class="spacer"></div>
+          <button class="btn primary" id="new" type="button">New ciorcal cainte</button>
+        </div>
+        <div id="sessions"></div>
+      </section>
+    </div>
+
+    <!-- setting one up -->
+    <form id="view-edit" class="stack" novalidate hidden>
+      <div class="card-head" style="margin:0">
+        <h1 id="edit-title">New ciorcal cainte</h1>
+        <div class="spacer"></div>
+        <button class="btn" id="edit-cancel" type="button">Cancel</button>
+        <button class="btn primary" id="edit-save" type="submit">Save</button>
+      </div>
+      <p class="error" id="edit-error" role="alert"></p>
+
+      <section class="card cc-form">
+        <label class="field"><span>Name</span>
+          <input class="input" id="f-title" maxlength="120" placeholder="Ciorcal Cainte"></label>
+        <label class="field"><span>Starts (Irish time)</span>
+          <input class="input" id="f-starts" type="datetime-local" required>
+          <small>The opening video plays at this time. The waiting room is open before it.</small></label>
+        <div class="field wide"><span>Opening video</span>
+          <div class="cc-clip" id="clip-intro"></div>
+          <small>Plays for everybody at the start time. They see only the video: no cameras, no chat.</small></div>
+        <div class="wide cc-three">
+          <label class="field"><span>Number of chats</span>
+            <input class="input" id="f-rounds" type="number" min="1" max="12" step="1" value="3"></label>
+          <label class="field"><span>Minutes per chat</span>
+            <input class="input" id="f-minutes" type="number" min="0.5" max="60" step="0.5" value="8"></label>
+          <label class="field"><span>Countdown when time is up (seconds)</span>
+            <input class="input" id="f-wrap" type="number" min="0" max="300" step="5" value="30"></label>
+        </div>
+        <div class="field wide"><span>Closing video</span>
+          <div class="cc-clip" id="clip-outro"></div>
+          <small>Plays after the last chat. The exit survey follows it.</small></div>
+        <p class="cc-runs wide" id="runs"></p>
+      </section>
+
+      <section class="card stack">
+        <div>
+          <h2>Questions for each chat</h2>
+          <p class="muted small" style="margin-top:4px">These show beside the video. Tapping a question opens the helper sentences, one per line.</p>
+        </div>
+        <div class="cc-tabs" id="q-tabs"></div>
+        <div class="stack" id="q-list" style="gap:10px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="q-add" type="button">Add a question</button>
+          <button class="btn" id="q-copy" type="button">Use these for every chat</button>
+        </div>
+      </section>
+    </form>
+
+    <!-- watching one -->
+    <div id="view-live" class="stack" hidden>
+      <div class="card-head" style="margin:0">
+        <div>
+          <h1 id="live-title"></h1>
+          <p class="muted" id="live-when" style="margin-top:2px"></p>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn" id="live-back" type="button">All ciorcail</button>
+        <button class="btn" id="live-edit" type="button">Edit</button>
+      </div>
+      <section class="card stack">
+        <div class="cc-stat">
+          <div><b id="st-phase"></b><span id="st-phase-sub"></span></div>
+          <div><b id="st-here">0</b><span>here now</span></div>
+          <div><b id="st-ready">0</b><span>camera and mic working</span></div>
+          <div><b id="st-joined">0</b><span>joined in all</span></div>
+        </div>
+      </section>
+      <section class="card stack" id="live-groups-card" hidden>
+        <h2>Groups talking now</h2>
+        <div class="cc-grid" id="live-groups"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>People</h2></div>
+        <div style="overflow-x:auto"><table class="cc-table" id="live-people"></table></div>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <h2>Exit survey</h2>
+          <div class="spacer"></div>
+          <a class="btn small" id="live-csv" href="#">Download answers</a>
+        </div>
+        <div style="overflow-x:auto"><table class="cc-table" id="live-survey"></table></div>
+      </section>
+    </div>
+  </main>
+  <input type="file" id="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" hidden>
+</body>
+</html>

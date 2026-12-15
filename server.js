@@ -35,6 +35,7 @@ import { refreshBunny } from './src/bunny.js';
 import sraithRoutes from './src/routes/sraith.js';
 import mockOralRoutes from './src/routes/mockoral.js';
 import oralRoomRoutes from './src/routes/oralrooms.js';
+import ciorcalRoutes from './src/routes/ciorcal.js';
 import { warmSraithAudio } from './src/sraith.js';
 import { startBoardNotifier } from './src/boardsweep.js';
 import { fillZoomLinks } from './src/zoomlinks.js';
@@ -306,6 +307,8 @@ app.use('/api/sraith', sraithRoutes);
 // The rooms the orals are held in. First, because its addresses sit inside the booking router's.
 app.use('/api/mock-oral', oralRoomRoutes);
 app.use('/api/mock-oral', mockOralRoutes);
+// Ciorcal cainte: the conversation circle that runs itself.
+app.use('/api/ciorcal', ciorcalRoutes);
 // Calendar apps subscribe with no cookies, so this one authenticates by URL token.
 app.use('/calendar', calendarRoutes);
 
@@ -365,7 +368,7 @@ app.use(express.static(publicDir, {
     if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
     // The mock oral rooms are a few small files that import each other by name,
     // so none of them can carry a version. An examiner must never be on last week's.
-    if (filePath.includes(`${path.sep}oral${path.sep}`)) res.setHeader('Cache-Control', 'no-cache');
+    if (filePath.includes(`${path.sep}oral${path.sep}`) || filePath.includes(`${path.sep}ciorcal${path.sep}`)) res.setHeader('Cache-Control', 'no-cache');
   },
 }));
 
@@ -440,6 +443,19 @@ app.get('/mock-oral/examiner', oralPage('examiner.html'));
 app.get('/mock-oral/rooms/:dayId', (req, res, next) => {
   if (req.user?.role !== 'admin') return res.redirect(302, '/');
   return oralPage('rooms.html')(req, res, next);
+});
+/* Ciorcal cainte: the conversation circle. Two pages of their own.
+     /ciorcal            the one link for everybody: name and email, then the whole evening
+     /ciorcal/manage     the teacher's dashboard, signed in */
+const ciorcalPage = (file) => (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.type('html').send(fsSync.readFileSync(path.join(publicDir, 'ciorcal', file), 'utf8'));
+};
+app.get('/ciorcal', ciorcalPage('room.html'));
+app.get('/ciorcal/manage', (req, res, next) => {
+  if (req.user?.role !== 'admin') return res.redirect(302, '/');
+  return ciorcalPage('manage.html')(req, res, next);
 });
 /* LiveKit's browser library, straight from the package the server already has. */
 app.get('/oral/livekit-client.js', (_req, res) => {

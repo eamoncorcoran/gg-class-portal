@@ -46,6 +46,8 @@ const OPEN_PREFIXES = [
   '/assets/',               // the app's code and styles, needed to draw the sign-in page
   '/icons/',                // the old interface's icons
   '/oral/',                 // the mock oral rooms' code and styles; what they show needs a booking's or an examiner's key
+  '/api/ciorcal/public',    // the ciorcal cainte page's own calls: joining by name and email, then a private token
+  '/ciorcal/',              // its code and styles; the teacher's page behind it redirects unless signed in as an admin
 ];
 
 /* A page of the app: a GET for an address with no file extension, outside the
