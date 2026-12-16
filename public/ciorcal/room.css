@@ -52,10 +52,10 @@ svg,video{display:block}
 .logo{height:30px;width:auto;flex:none}
 .top-title{font-weight:700;font-size:16px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top-now{flex:none;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--brand-600);background:var(--brand-100);padding:6px 10px;border-radius:10px;white-space:nowrap}
-/* one thick piece for each video and each chat, filling as the evening goes */
+/* one thick bar for each chat, filling as the chat is had */
 .rail{position:sticky;top:calc(var(--top) - 2px);z-index:29;display:flex;gap:6px;margin-top:-2px;flex:none;
   padding:10px calc(16px + var(--safe-r)) 10px calc(16px + var(--safe-l));background:var(--surface);border-bottom:2px solid var(--line)}
-.rail i{display:block;height:14px;min-width:14px;border-radius:999px;background:var(--line);overflow:hidden;position:relative}
+.rail i{display:block;flex:1 1 0;height:14px;min-width:14px;border-radius:999px;background:var(--line);overflow:hidden;position:relative}
 .rail i b{position:absolute;top:0;left:0;bottom:0;width:0;min-width:0;border-radius:999px;background:var(--brand-500);transition:width .5s linear}
 .rail i b::after{content:"";position:absolute;left:6px;right:6px;top:3px;height:3px;border-radius:999px;background:rgba(255,255,255,.35)}
 .rail i.done b{width:100%}

@@ -346,7 +346,7 @@ function paintLive() {
   $('#live-title').textContent = session.title;
   $('#live-when').textContent = `${dayAndTime(session.startsAt)} to ${timeOnly(session.endsAt)}, Irish time`;
   $('#st-phase').textContent = phaseName(step, session.rounds);
-  $('#st-phase-sub').textContent = step.phase === 'lobby' ? `starts in ${mmss(step.to - now)}`
+  $('#st-phase-sub').textContent = step.phase === 'lobby' ? `starts in ${step.to - now > 36 * 3600 * 1000 ? `${Math.round((step.to - now) / 86400000)} days` : mmss(step.to - now)}`
     : step.phase === 'survey' ? 'the survey is open' : step.phase === 'wrap' ? `time is up, moving on in ${mmss(step.to - now)}` : `${mmss(step.to - now)} left`;
   $('#st-here').textContent = live.people.filter((p) => p.online).length;
   $('#st-ready').textContent = live.people.filter((p) => p.online && p.ready).length;

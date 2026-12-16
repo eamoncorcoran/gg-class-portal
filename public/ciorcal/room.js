@@ -692,18 +692,17 @@ $('#survey').addEventListener('submit', async (ev) => {
 function paintRail(step) {
   const { session } = state;
   const rail = $('#rail');
-  // One piece for each video and each chat, as wide as it is long.
+  // One bar for each chat, and nothing for the videos: empty to begin with, filling as each chat is had.
   const parts = [];
   for (const entry of session.steps) {
-    const chat = entry.phase === 'talk' || entry.phase === 'wrap' || entry.phase === 'gap';
+    if (entry.phase !== 'talk' && entry.phase !== 'wrap' && entry.phase !== 'gap') continue;
     const last = parts[parts.length - 1];
-    if (chat && last?.round === entry.round) last.to = entry.to;
-    else parts.push({ round: chat ? entry.round : 0, from: entry.from, to: entry.to });
+    if (last?.round === entry.round) { if (entry.phase !== 'gap') last.to = entry.to; } else parts.push({ round: entry.round, from: entry.from, to: entry.to });
   }
   const key = parts.map((part) => `${part.from}-${part.to}`).join();
   if (rail.__key !== key) {
     rail.__key = key;
-    rail.innerHTML = parts.map((part) => `<i style="flex:${Math.max(1, Math.round((part.to - part.from) / 1000))} 1 0"><b></b></i>`).join('');
+    rail.innerHTML = parts.map(() => '<i><b></b></i>').join('');
   }
   const now = clock.now();
   [...rail.children].forEach((el, i) => {
@@ -712,7 +711,7 @@ function paintRail(step) {
     el.classList.toggle('done', done);
     el.firstChild.style.width = done ? '' : `${Math.max(0, Math.min(100, ((now - part.from) / (part.to - part.from)) * 100))}%`;
   });
-  rail.hidden = step.phase === 'survey' || step.phase === 'lobby';
+  rail.hidden = step.phase === 'survey' || step.phase === 'lobby' || !parts.length;
 
   const label = { intro: 'Opening video', outro: 'Closing video', gap: `Chat ${step.round} of ${session.rounds}` }[step.phase] || '';
   $('#now').hidden = !label;
