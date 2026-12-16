@@ -569,7 +569,7 @@ function cleanQuestions(input, rounds) {
       lines: (Array.isArray(entry?.lines) ? entry.lines : []).map((line) => String(line || '').trim().slice(0, 300)).filter(Boolean).slice(0, 12),
     }))
     .filter((entry) => entry.q)
-    .slice(0, 20));
+    .slice(0, 100));
 }
 
 function columnsFrom(input) {
