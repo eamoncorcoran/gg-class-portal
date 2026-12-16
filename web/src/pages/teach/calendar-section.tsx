@@ -3,7 +3,7 @@
 // delete and the calendar subscription. Sub-state lives in the query string: ?view=list&month=2026-11
 // &class=<id>&archived=1.
 import { type DragEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { SectionHead } from "@/components/app/console";
 import { askConfirm } from "@/components/app/confirm";
 import { DuoButton } from "@/components/app/duo";
@@ -94,6 +94,7 @@ export const CalendarSection = () => {
     const [classes, setClasses] = useState<AdminClassRow[]>([]);
     const [sittings, setSittings] = useState<ClassSitting[]>([]);
     const [mockOrals, setMockOrals] = useState<MockOralAdmin | null>(null);
+    const [ciorcail, setCiorcail] = useState<CiorcalDate[]>([]);
     const [dialog, setDialog] = useState<Dialog | null>(null);
     /* The tracker's "Assign homework" arrives as ?new=1&class=<id>: open the form for that class straight away. */
     const wantNew = params.get("new") === "1";
@@ -114,12 +115,13 @@ export const CalendarSection = () => {
         const tick = ++loadTick.current;
         try {
             const query = showArchived ? "?includeArchived=true" : "";
-            const [a, w, c, d, m] = await Promise.all([
+            const [a, w, c, d, m, cc] = await Promise.all([
                 api<Assignment[]>(`/api/admin/assignments${query}`),
                 api<TeachingWeek[]>("/api/admin/teaching-weeks"),
                 api<AdminClassRow[]>("/api/admin/classes"),
                 api<ClassSitting[]>("/api/admin/class-dates"),
                 api<MockOralAdmin>("/api/mock-oral/admin").catch(() => null),
+                api<{ sessions: CiorcalDate[] }>("/api/ciorcal/public/calendar").catch(() => null),
             ]);
             if (tick !== loadTick.current) return;
             setAssignments(a);
@@ -127,6 +129,7 @@ export const CalendarSection = () => {
             setClasses(c);
             setSittings(d);
             setMockOrals(m);
+            setCiorcail(cc?.sessions ?? []);
         } catch (e) {
             toast((e as Error).message);
             setAssignments((cur) => cur ?? []);
@@ -251,6 +254,7 @@ export const CalendarSection = () => {
                     weeks={weeks}
                     sittings={sittings}
                     mockOrals={mockOrals}
+                    ciorcail={ciorcail}
                     filter={filter}
                     tz={tz}
                     monthParam={monthParam}
@@ -298,11 +302,15 @@ const SITTING_TONE: Record<ClassSitting["kind"], string> = {
     skipped: "bg-secondary text-quaternary line-through",
 };
 
+/** A ciorcal cainte on the calendar: when it is, and what it is called. */
+type CiorcalDate = { id: string; title: string; startsAt: string };
+
 const MonthView = ({
     assignments,
     weeks,
     sittings,
     mockOrals,
+    ciorcail,
     filter,
     tz,
     monthParam,
@@ -318,6 +326,7 @@ const MonthView = ({
     weeks: TeachingWeek[];
     sittings: ClassSitting[];
     mockOrals: MockOralAdmin | null;
+    ciorcail: CiorcalDate[];
     filter: string;
     tz: string;
     monthParam: string | null;
@@ -377,6 +386,20 @@ const MonthView = ({
                 ),
             });
         });
+
+    /* Ciorcal cainte: for everybody, whatever class is being looked at. The chip opens its dashboard. */
+    ciorcail.forEach((c) => {
+        const when = zonedDateParts(c.startsAt, tz);
+        if (when.year !== year || when.month !== month) return;
+        add(when.day, {
+            key: `ciorcal-${c.id}`,
+            node: (
+                <Link to="/teach/ciorcal" className={cx(chipBase, "bg-blue-100 text-blue-800")} title={`${c.title}: conversation practice in pairs. Students join at /ciorcal.`}>
+                    <ChipBody time={fmtDate(c.startsAt, { timeOnly: true, timeZone: tz })} title="Ciorcal Cainte" />
+                </Link>
+            ),
+        });
+    });
 
     /* The classes themselves. Drawn from the worked-out sittings, so a moved class sits at its new time
        and a cancelled one is struck through rather than quietly missing. */
@@ -544,6 +567,12 @@ const MonthView = ({
                     <div className="flex flex-wrap items-center gap-3">
                         <span className="duo-label text-quaternary">Mock orals</span>
                         <span className="flex items-center gap-1.5"><Swatch cls="bg-orange-300" />Mock oral day</span>
+                    </div>
+                )}
+                {ciorcail.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="duo-label text-quaternary">Speaking</span>
+                        <span className="flex items-center gap-1.5"><Swatch cls="bg-blue-300" />Ciorcal Cainte</span>
                     </div>
                 )}
             </div>

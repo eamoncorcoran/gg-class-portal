@@ -271,12 +271,15 @@ function paintMedia() {
   }
 }
 
+/* Things that went wrong on this page, for the teacher's summary afterwards. Never waited on. */
+const trouble = (kind, detail = '') => { if (token) post('trouble', { kind, detail: String(detail).slice(0, 200) }).catch(() => {}); };
+
 let toldReady = null;
 function tellReady(force = false) {
   // Not before the first check has an answer: "not working" would cost somebody mid-chat their partner on a reload.
   if (!token || !media.checked || (!force && toldReady === media.ok)) return;
   toldReady = media.ok;
-  post('ready', { ok: media.ok }).catch(() => { toldReady = null; });
+  post('ready', { ok: media.ok, camera: media.cam, microphone: media.mic, why: media.why, device: ua.slice(0, 160) }).catch(() => { toldReady = null; });
 }
 
 function setMedia(cam, mic) {
@@ -452,6 +455,7 @@ $('#clip-sound').addEventListener('click', () => {
 clip.el.addEventListener('error', () => {
   if (!clip.src) return;
   clip.failed = true;
+  trouble('video_failed', clip.el.error?.message || `code ${clip.el.error?.code || ''}`);
   $('#clip-wait').hidden = false;
   text('#clip-wait', 'The video could not be played here. Stay on this page: the next part starts by itself.');
   $('#clip-sound').hidden = true;
@@ -465,6 +469,7 @@ clip.el.addEventListener('error', () => {
 let call = null;
 let callGroup = null; // the group the call is with, or being joined
 let callBusy = false;
+let callFails = 0;
 let elsewhere = false; // this person has the chat open somewhere else as well
 
 const wantedGroup = () => (shown === 'chat' && media.ok && !elsewhere && state?.group ? state.group.id : null);
@@ -481,9 +486,9 @@ function onCall(info) {
     media.why = 'NotReadableError';
     setMedia(false, false);
   }
-  if (info.elsewhere) elsewhere = true;
+  if (info.elsewhere && !elsewhere) { elsewhere = true; trouble('elsewhere'); }
   // The call went without us ending it (the network dropped for too long): join it again.
-  if (info.lost && callGroup) { callGroup = null; setTimeout(syncCall, 800); }
+  if (info.lost && callGroup) { callGroup = null; trouble('call_lost'); setTimeout(syncCall, 800); }
 }
 
 async function syncCall() {
@@ -500,8 +505,9 @@ async function syncCall() {
         const pass = await mine('video');
         if (pass.group !== wantedGroup()) { callGroup = null; continue; }
         call = await startCall({ url: pass.url, token: pass.token, tilesEl: $('#tiles'), localEl: $('#local'), onChange: onCall });
-      } catch {
+      } catch (error) {
         if (call) { await call.leave().catch(() => {}); call = null; }
+        if (callFails < 3) { callFails += 1; trouble('call_failed', error?.message || ''); }
         callGroup = null;
         await sleep(1500);
       }

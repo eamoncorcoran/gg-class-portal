@@ -940,3 +940,31 @@ export async function sendMockOralReport({ student, label, examiner, marks, sect
     metadata: { type: 'mock_oral_report', bookingId },
   });
 }
+
+
+/* The summary of a ciorcal cainte, to the teacher, once it is over. The
+   headline numbers are in the email itself; the PDF has the rest. */
+export async function sendCiorcalSummary({ to, summary, pdf, fileName, link }) {
+  const canAttach = (await getEmailConfig()).provider !== 'ghl_webhook';
+  const t = summary.totals;
+  const mins = (ms) => `${Math.round(ms / 60000)} min`;
+  const subject = `Ciorcal cainte summary: ${summary.title}`;
+  const blocks = [
+    `${t.joined} joined and ${t.talked} took part in a chat. Average talking time was ${mins(t.averageMs)} each.`,
+    t.withIssues
+      ? `${t.withIssues} ${t.withIssues === 1 ? 'person' : 'people'} had a technical issue: ${[...new Set(summary.issues.filter((issue) => !issue.soft).map((issue) => issue.name))].join(', ')}.`
+      : 'Nobody had a technical issue.',
+    `${t.surveys} of ${t.joined} have answered the exit survey so far.`,
+    canAttach ? 'The full summary is attached: talking time for each person, who was matched with whom in each chat, and every technical issue.'
+      : 'The full summary (talking time, matches and technical issues) can be downloaded from the dashboard.',
+  ];
+  return sendEmail({
+    to,
+    subject,
+    text: `${blocks.join('\n\n')}\n\n${link}`,
+    html: layout({ title: subject, preheader: blocks[0], body: paragraphsFrom(blocks.join('\n\n')), buttonText: 'Open the dashboard', buttonUrl: link }),
+    attachments: canAttach ? [{ filename: fileName, content: pdf, contentType: 'application/pdf' }] : [],
+    priority: 'transactional',
+    metadata: { type: 'ciorcal_summary' },
+  });
+}

@@ -20,6 +20,7 @@ import { one, query } from './db.js';
 import { ORAL_MINUTES, SLOTS, capacity, slotStartsAt } from './mockoral.js';
 import { randomToken } from './security.js';
 import { taughtClass } from './coursetypes.js';
+import { calendarSessions } from './ciorcal.js';
 
 /** RFC 5545 wants CRLF, escaped commas and semicolons, and folded long lines. */
 function escapeText(value = '') {
@@ -200,6 +201,25 @@ function classLabelOf(row) {
  * only their own class, only released weeks, and nothing they have already
  * handed in — a calendar full of work you have finished is noise.
  */
+/* A ciorcal cainte: the event opens the joining page. */
+export function ciorcalEvent(session) {
+  return {
+    uid: `ciorcal-${session.id}@gaeilgeoirguides`,
+    title: session.title || 'Ciorcal Cainte',
+    description: [
+      'Conversation practice in pairs, on camera. It starts by itself at the time shown.',
+      `Join here: ${config.appUrl}/ciorcal`,
+    ].join('\n\n'),
+    start: new Date(session.startsAt),
+    due: new Date(session.endsAt),
+    updatedAt: session.updatedAt || session.startsAt,
+    url: `${config.appUrl}/ciorcal`,
+    category: 'Ciorcal cainte',
+    alarm: 'Ciorcal cainte is tomorrow',
+  };
+}
+const ciorcalEvents = async () => (await calendarSessions().catch(() => [])).map(ciorcalEvent);
+
 export async function feedForUser(user) {
   if (user.role === 'admin') {
     const assignments = await query(
@@ -219,6 +239,7 @@ export async function feedForUser(user) {
       events: [
         ...assignments.rows.map((row) => assignmentEvent(row, { classLabel: classLabelOf(row) })),
         ...oralDays.rows.map(mockOralDayEvent),
+        ...await ciorcalEvents(),
       ],
     };
   }
@@ -229,7 +250,7 @@ export async function feedForUser(user) {
      ORDER BY cs.enrolled_at DESC LIMIT 1`,
     [user.id],
   );
-  if (!klass) return { name: 'Gaeilgeoir Guides deadlines', description: 'No class yet.', events: [] };
+  if (!klass) return { name: 'Gaeilgeoir Guides deadlines', description: 'No class yet.', events: await ciorcalEvents() };
 
   /* A cancelled booking is simply not here, so it leaves the student's own
      calendar app the next time it refreshes. */
@@ -271,6 +292,7 @@ export async function feedForUser(user) {
       ...assignments.rows.map((row) => assignmentEvent(row, { classLabel: label })),
       ...weeks.rows.map((row) => checkinEvent(row, { classLabel: label })),
       ...orals.rows.map(mockOralEvent),
+      ...await ciorcalEvents(),
     ],
   };
 }

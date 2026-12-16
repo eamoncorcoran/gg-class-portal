@@ -6,6 +6,8 @@ import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { config } from './config.js';
 import { one, query } from './db.js';
 import { randomToken } from './security.js';
+import { summarise, summaryFileName, summaryPdf } from './ciorcalreport.js';
+import { sendCiorcalSummary } from './email.js';
 import {
   dropOut, emptyPlan, formRound, groupOf, phaseAt, place, planFromJson, planToJson, reassign, timeline,
 } from './ciorcalgroups.js';
@@ -119,7 +121,7 @@ async function liveFor(sessionId, { fresh = false } = {}) {
     if (!live) {
       live = {
         id: sessionId, session, readAt: Date.now(), people: new Map(),
-        streams: new Map(), lastSeen: new Map(), ready: new Set(), rooms: new Map(), notices: new Map(),
+        streams: new Map(), lastSeen: new Map(), ready: new Set(), rooms: new Map(), notices: new Map(), troubled: new Set(), troubles: new Map(),
         plan: emptyPlan(), step: null, timer: null, saveTimer: null,
       };
       lives.set(sessionId, live);
@@ -177,6 +179,27 @@ function save(live) {
   }, 250);
 }
 
+/* ------------------------------------------------- what is kept for the summary */
+
+/* One row of the evening's record. Never allowed to hold anything up or break
+   anything: the record is for the summary afterwards, not for the evening. */
+function note(live, kind, personId = null, data = {}) {
+  query('INSERT INTO ciorcal_log(session_id, round, kind, person_id, data) VALUES ($1,$2,$3,$4,$5)',
+    [live.id, live.step?.round || 0, kind, personId, JSON.stringify(data)])
+    .catch((error) => console.error(`Ciorcal cainte: could not write the record: ${error.message}`));
+}
+
+/* The groups as they stand, written whenever they are not as they were last
+   written. Who talked to whom and for how long is read off these. */
+function noteGroups(live) {
+  const groups = [...live.plan.groups.values()].map((group) => [...group.members].sort()).filter((members) => members.length).sort();
+  const sig = `${live.step?.round || 0}|${JSON.stringify(groups)}`;
+  if (live.noted === undefined && !groups.length) { live.noted = sig; return; }
+  if (sig === live.noted) return;
+  live.noted = sig;
+  note(live, 'groups', null, { groups });
+}
+
 /* Tell the people a change touched what happened to them, and take anybody
    whose group changed out of the call they were in. */
 function afterChange(live, tell = []) {
@@ -189,6 +212,7 @@ function afterChange(live, tell = []) {
     if (videoReady()) livekit().removeParticipant(name, identityOf(personId)).catch(() => {});
   }
   save(live);
+  noteGroups(live);
   changed(live.id);
 }
 
@@ -208,6 +232,7 @@ function settle(live) {
 function watchForDrop(live, personId, after = DROP_MS) {
   setTimeout(() => {
     if (isOnline(live, personId) || !live.plan.where.has(personId)) return;
+    note(live, 'dropped', personId);
     afterChange(live, dropOut(live.plan, personId));
   }, after + 200).unref();
 }
@@ -380,13 +405,19 @@ export async function hello(who) {
 
 /* The page says whether its camera and microphone are both working. Only
    somebody with both is ever put into a chat. */
-export async function setReady(who, ok) {
+export async function setReady(who, ok, detail = {}) {
   const live = await liveFor(who.sessionId);
   if (!live) fail(404, 'That ciorcal cainte is no longer there.');
   if (ok) {
+    if (live.troubled.has(who.personId)) { live.troubled.delete(who.personId); note(live, 'media_fixed', who.personId); }
     live.ready.add(who.personId);
     settle(live);
   } else {
+    // Once per spell of trouble, not once for every time the page says so again.
+    if (!live.troubled.has(who.personId)) {
+      live.troubled.add(who.personId);
+      note(live, 'media', who.personId, { camera: Boolean(detail.camera), microphone: Boolean(detail.microphone), why: text(detail.why).slice(0, 60), device: text(detail.device).slice(0, 160), midChat: live.plan.where.has(who.personId) });
+    }
     live.ready.delete(who.personId);
     // Their camera or microphone stopped in the middle of a chat: their partner is not left looking at nothing.
     if (live.plan.where.has(who.personId)) afterChange(live, dropOut(live.plan, who.personId));
@@ -420,7 +451,22 @@ export async function askToMove(who) {
   if (!live.plan.where.has(who.personId)) fail(409, 'You are not in a chat right now.');
   const result = reassign(live.plan, who.personId);
   if (!result.ok) fail(409, 'There is nobody else to move you to right now.');
+  note(live, 'asked_to_move', who.personId);
   afterChange(live, result.tell);
+  return { ok: true };
+}
+
+/* Something the page itself noticed going wrong: a call that was lost, a
+   video that would not play. Kept for the summary, a few per person at most. */
+const TROUBLES = new Set(['call_lost', 'call_failed', 'video_failed', 'elsewhere', 'reconnected']);
+export async function reportTrouble(who, body) {
+  const live = await liveFor(who.sessionId);
+  if (!live) fail(404, 'That ciorcal cainte is no longer there.');
+  const kind = String(body?.kind || '');
+  if (!TROUBLES.has(kind)) fail(400, 'Not a kind of trouble this keeps.');
+  const count = (live.troubles.get(who.personId) || 0) + 1;
+  live.troubles.set(who.personId, count);
+  if (count <= 25) note(live, kind, who.personId, { detail: text(body?.detail).slice(0, 200) });
   return { ok: true };
 }
 
@@ -514,6 +560,59 @@ function columnsFrom(input) {
     rounds, roundSeconds, wrapSeconds,
     JSON.stringify(cleanQuestions(input.questions, rounds)),
   ];
+}
+
+/* ------------------------------------------------------ the summary afterwards */
+
+export async function sessionSummary(sessionId) {
+  const session = await readSession(sessionId);
+  if (!session) fail(404, 'That ciorcal cainte is no longer there.');
+  const people = await query('SELECT id, name, email, joined_at, survey FROM ciorcal_people WHERE session_id=$1', [sessionId]);
+  const log = await query('SELECT at, round, kind, person_id, data FROM ciorcal_log WHERE session_id=$1 ORDER BY at, id', [sessionId]);
+  return summarise(session, people.rows, log.rows);
+}
+
+export async function summaryFile(sessionId) {
+  const summary = await sessionSummary(sessionId);
+  return { summary, pdf: await summaryPdf(summary), name: summaryFileName(summary) };
+}
+
+/* The summary goes to the lead teacher by email once an evening is over:
+   twenty minutes after the end, so most of the surveys are in. An evening
+   nobody came to sends nothing. Called from the reminder cycle. */
+const SUMMARY_AFTER_MS = 20 * 60 * 1000;
+export async function runCiorcalSummaries(now = Date.now()) {
+  const due = await query(
+    `SELECT ${SESSION_COLUMNS} FROM ciorcal_sessions s
+     WHERE report_sent_at IS NULL AND starts_at < now() AND starts_at > now() - interval '3 days'`);
+  for (const row of due.rows) {
+    const session = sessionFrom(row);
+    if (now < session.line.endsAt + SUMMARY_AFTER_MS) continue;
+    // Claimed first, so two cycles never send the same one.
+    const mine = await one('UPDATE ciorcal_sessions SET report_sent_at=now() WHERE id=$1 AND report_sent_at IS NULL RETURNING id', [session.id]);
+    if (!mine) continue;
+    try {
+      const { summary, pdf, name } = await summaryFile(session.id);
+      if (!summary.totals.joined) continue;
+      const teachers = await query(`SELECT name, email FROM users WHERE role='admin' AND active=true AND is_super_admin=true`);
+      for (const teacher of teachers.rows) {
+        await sendCiorcalSummary({ to: teacher.email, summary, pdf, fileName: name, link: `${config.appUrl}/teach/ciorcal` });
+      }
+    } catch (error) {
+      console.error(`Ciorcal cainte: the summary could not be sent: ${error.message}`);
+      await query('UPDATE ciorcal_sessions SET report_sent_at=NULL WHERE id=$1', [session.id]).catch(() => {});
+    }
+  }
+}
+
+/* For the calendars: every ciorcal cainte from a little while ago onwards. */
+export async function calendarSessions() {
+  const rows = await query(
+    `SELECT ${SESSION_COLUMNS} FROM ciorcal_sessions s WHERE starts_at > now() - interval '120 days' ORDER BY starts_at LIMIT 200`);
+  return rows.rows.map((row) => {
+    const session = sessionFrom(row);
+    return { id: session.id, title: session.title, startsAt: new Date(session.line.startsAt).toISOString(), endsAt: new Date(session.line.endsAt).toISOString(), rounds: session.rounds, updatedAt: row.updated_at || row.created_at || null };
+  });
 }
 
 export async function listSessions() {

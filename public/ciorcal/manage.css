@@ -33,6 +33,10 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 :focus{outline:none}
 :focus-visible{outline:3px solid var(--brand-300);outline-offset:2px}
 
+/* inside the teacher console the hub has its own bar */
+html.embed .top{display:none}
+html.embed .cc-host{padding-top:18px}
+
 /* ---------- top bar ---------- */
 .top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;min-height:64px;padding:8px 20px;background:var(--surface);border-bottom:2px solid var(--line)}
 .top img{height:34px;width:auto;flex:none}

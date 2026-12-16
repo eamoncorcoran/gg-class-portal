@@ -3,7 +3,7 @@
 import { type FC, type ReactNode } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import { Page } from "@/components/app/page-parts";
-import { Users01, Calendar, BookOpen01, Grid01, Headphones01, PlayCircle, LayersTwo01, Smile, FileCheck02, UploadCloud02, Bell01, Mail01, Stars02, Settings01 } from "@/components/app/ic";
+import { Users01, Calendar, BookOpen01, Grid01, Headphones01, PlayCircle, LayersTwo01, Smile, FileCheck02, UploadCloud02, Bell01, Mail01, Stars02, Settings01, ChatsCircle } from "@/components/app/ic";
 import { useUnreadMessages } from "@/lib/messages";
 import { type AdminClass, classSlot, useAdminBootstrap, useMe } from "@/lib/portal";
 import { cx } from "@/utils/cx";
@@ -18,6 +18,7 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
     { id: "courses", label: "Courses", icon: BookOpen01 },
     { id: "sraith", label: "Sraith Pictiúr", icon: Grid01 },
     { id: "mock-orals", label: "Mock orals", icon: Headphones01 },
+    { id: "ciorcal", label: "Ciorcal Cainte", icon: ChatsCircle },
     { id: "live", label: "Live classroom", icon: PlayCircle },
     { id: "plans", label: "Plans", icon: LayersTwo01 },
     { id: "checkins", label: "Weekly check-ins", icon: Smile },

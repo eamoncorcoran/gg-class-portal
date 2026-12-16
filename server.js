@@ -455,6 +455,21 @@ const ciorcalPage = (file) => (_req, res) => {
 app.get('/ciorcal', ciorcalPage('room.html'));
 app.get('/ciorcal/manage', (req, res, next) => {
   if (req.user?.role !== 'admin') return res.redirect(302, '/');
+  /* The dashboard is drawn inside the teacher console, in a frame of this
+     site's own, so it may be framed by this site and nobody else. */
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "media-src 'self' blob: https:",
+    "connect-src 'self'",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; '));
+  res.removeHeader('X-Frame-Options');
   return ciorcalPage('manage.html')(req, res, next);
 });
 /* LiveKit's browser library, straight from the package the server already has. */

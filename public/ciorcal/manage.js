@@ -4,6 +4,8 @@
 import { $, esc, api, clock, copyText, confirmBox } from '/oral/common.js';
 
 const API = '/api/ciorcal/admin';
+// Drawn inside the teacher console, the hub's own bar stands in for this page's.
+if (new URLSearchParams(location.search).get('embed')) document.documentElement.classList.add('embed');
 const GAP_SECONDS = 12; // the pause between chats, as in src/ciorcalgroups.js
 
 const views = ['list', 'edit', 'live'];
@@ -53,6 +55,7 @@ async function loadList() {
         </div>
         <div class="acts">
           <button class="btn small" data-act="live">${s.step.phase === 'survey' ? 'Results' : 'Watch'}</button>
+          ${s.step.phase === 'survey' && s.people ? `<a class="btn small" href="${API}/sessions/${s.id}/summary.pdf" download>Summary PDF</a>` : ''}
           <button class="btn small" data-act="edit">Edit</button>
           <button class="btn small" data-act="test">Test run</button>
           <button class="btn small" data-act="delete">Delete</button>
@@ -377,6 +380,7 @@ async function openLive(id) {
   live = await api(`${API}/sessions/${id}`);
   clock.offset = live.now - Date.now();
   $('#live-csv').href = `${API}/sessions/${id}/survey.csv`;
+  $('#live-pdf').href = `${API}/sessions/${id}/summary.pdf`;
   show('live');
   paintLive();
   stream = new EventSource(`${API}/sessions/${id}/events`);

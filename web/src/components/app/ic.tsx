@@ -31,6 +31,7 @@ export const ArrowNarrowRight = bold(P.ArrowRight);
 export const ArrowNarrowLeft = bold(P.ArrowLeft);
 export const User01 = bold(P.User);
 export const Users01 = bold(P.Users);
+export const ChatsCircle = bold(P.ChatsCircle);
 export const Settings01 = bold(P.Gear);
 export const LogOut01 = bold(P.SignOut);
 export const Check = bold(P.Check);

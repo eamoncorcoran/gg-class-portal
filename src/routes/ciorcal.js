@@ -6,7 +6,7 @@ import { asyncRoute } from '../middleware.js';
 import { requireAdmin, requireAuth } from '../session.js';
 import {
   addToVideo, adminState, adminStream, answerSurvey, askToMove, copySession, createSession, deleteSession, hello,
-  joinInfo, joinSession, listSessions, openStream, setReady, startVideo, surveyCsv, updateSession, videoFile, videoPass, whoIs,
+  joinInfo, joinSession, listSessions, openStream, setReady, startVideo, surveyCsv, updateSession, videoFile, videoPass, whoIs, reportTrouble, summaryFile, calendarSessions,
 } from '../ciorcal.js';
 
 /* Ciorcal cainte: what its two pages ask for. Mounted on /api/ciorcal. */
@@ -25,6 +25,12 @@ const joinLimiter = rateLimit({
 router.get('/public/next', joinLimiter, asyncRoute(async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(await joinInfo());
+}));
+
+/* Names and times only, for the calendars in the hub. */
+router.get('/public/calendar', joinLimiter, asyncRoute(async (_req, res) => {
+  res.setHeader('Cache-Control', 'private, max-age=60');
+  res.json({ link: '/ciorcal', sessions: await calendarSessions() });
 }));
 
 router.post('/public/join', joinLimiter, asyncRoute(async (req, res) => {
@@ -72,7 +78,7 @@ room.get('/events', asyncRoute(async (req, res) => {
 }));
 
 room.post('/ready', asyncRoute(async (req, res) => {
-  res.json(await setReady(req.who, req.body?.ok === true));
+  res.json(await setReady(req.who, req.body?.ok === true, req.body || {}));
 }));
 
 room.get('/video', asyncRoute(async (req, res) => {
@@ -81,6 +87,10 @@ room.get('/video', asyncRoute(async (req, res) => {
 
 room.post('/move', asyncRoute(async (req, res) => {
   res.json(await askToMove(req.who));
+}));
+
+room.post('/trouble', asyncRoute(async (req, res) => {
+  res.json(await reportTrouble(req.who, req.body));
 }));
 
 room.post('/survey', asyncRoute(async (req, res) => {
@@ -131,6 +141,14 @@ admin.get('/sessions/:id', asyncRoute(async (req, res) => {
 
 admin.get('/sessions/:id/events', asyncRoute(async (req, res) => {
   await adminStream(req, res, req.params.id);
+}));
+
+admin.get('/sessions/:id/summary.pdf', asyncRoute(async (req, res) => {
+  const { pdf, name } = await summaryFile(req.params.id);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.end(pdf);
 }));
 
 admin.get('/sessions/:id/survey.csv', asyncRoute(async (req, res) => {

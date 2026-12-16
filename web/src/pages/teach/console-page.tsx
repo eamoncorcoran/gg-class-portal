@@ -14,6 +14,7 @@ const sections: Record<string, React.LazyExoticComponent<React.ComponentType>> =
     calendar: lazy(() => import("./calendar-section").then((m) => ({ default: m.CalendarSection }))),
     courses: lazy(() => import("./courses-section").then((m) => ({ default: m.CoursesSection }))),
     sraith: lazy(() => import("./sraith-section").then((m) => ({ default: m.SraithSection }))),
+    ciorcal: lazy(() => import("./ciorcal-section").then((m) => ({ default: m.CiorcalSection }))),
     "mock-orals": lazy(() => import("./mock-orals-section").then((m) => ({ default: m.MockOralsSection }))),
     live: lazy(() => import("./live-section").then((m) => ({ default: m.LiveSection }))),
     plans: lazy(() => import("./plans-section").then((m) => ({ default: m.PlansSection }))),

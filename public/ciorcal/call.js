@@ -115,7 +115,10 @@ export async function startCall({ url, token, tilesEl, localEl, onChange }) {
       info.connected = false;
       info.reconnecting = false;
       info.elsewhere = reason === LK.DisconnectReason?.DUPLICATE_IDENTITY;
-      info.lost = !info.elsewhere;
+      // Taken out by the server (a change of group, the end of a chat) is not a lost call.
+      const R = LK.DisconnectReason || {};
+      const meant = [R.PARTICIPANT_REMOVED, R.ROOM_DELETED, R.CLIENT_INITIATED].filter((r) => r !== undefined).includes(reason);
+      info.lost = !info.elsewhere && !meant;
       update();
     });
 

@@ -194,9 +194,13 @@ export const HubCalendar = ({ hub, now, fallback }: { hub?: Hub; now: Date; fall
     const [adminAssign, setAdminAssign] = useState<{ id: string; title: string; deadline_at: string | null }[]>([]);
     const [open, setOpen] = useState<Sitting | null>(null);
     const [err, setErr] = useState<string | null>(null);
+    const [ciorcail, setCiorcail] = useState<{ id: string; title: string; startsAt: string }[]>([]);
     useEffect(() => {
         if (!me) return;
         let gone = false;
+        api<{ sessions: { id: string; title: string; startsAt: string }[] }>("/api/ciorcal/public/calendar")
+            .then((d) => !gone && setCiorcail(Array.isArray(d?.sessions) ? d.sessions : []))
+            .catch(() => {});
         if (me.role === "student") {
             loadStudentBootstrap(true)
                 .then((b) => !gone && setBoot(b as unknown as Boot))
@@ -268,6 +272,8 @@ export const HubCalendar = ({ hub, now, fallback }: { hub?: Hub; now: Date; fall
     } else {
         chips.push(...fallback);
     }
+    /* Ciorcal cainte: its own page, outside the hub, so the chip leaves the hub for it. */
+    if (me) for (const c of ciorcail) chips.push({ date: new Date(c.startsAt), cls: "is-oral booked", label: `Ciorcal Cainte ${fmtTime(new Date(c.startsAt))}`, title: `${c.title}. Conversation practice in pairs. Press to open the joining page.`, onPress: () => window.location.assign("/ciorcal"), order: 0 });
 
     const note = !me && me !== undefined ? (
         <p className="mb-3 rounded-xl bg-secondary px-3 py-2 text-sm text-tertiary">

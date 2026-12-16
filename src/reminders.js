@@ -6,6 +6,7 @@ import { sendDeadlineReminder, sendCheckinReminder, sendClassReminder } from './
 import { classSittings } from './classtime.js';
 import { runMockOralReminders } from './mockoral.js';
 import { runMockOralReports } from './oralrooms.js';
+import { runCiorcalSummaries } from './ciorcal.js';
 import { taughtClass } from './coursetypes.js';
 
 /* Two hours before a class, give or take the width of one cycle. */
@@ -405,5 +406,6 @@ export function startReminderScheduler() {
     try { await runMockOralReminders(); } catch (error) { console.error('Mock oral reminders failed', error); }
     // Yesterday's mock oral feedback, once three o'clock has come.
     try { await runMockOralReports(); } catch (error) { console.error('Mock oral reports failed', error); }
+    try { await runCiorcalSummaries(); } catch (error) { console.error('Ciorcal cainte summaries failed', error); }
   }, { noOverlap: true });
 }
