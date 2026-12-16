@@ -275,6 +275,20 @@ body.full .top,body.full .rail{position:relative;top:0;flex:none}
 .side-foot{padding:12px 16px 16px;border-top:2px solid var(--line);display:flex;flex-direction:column;gap:8px;flex:none}
 .side-foot .btn{width:100%;color:var(--ink-2)}
 .side-foot .btn:disabled{color:var(--ink-4)}
+.q-head{margin:10px 4px 0;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--brand-600)}
+.q-head:first-child{margin-top:2px}
+.report-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;align-self:center;min-height:36px;padding:0 10px;border:0;background:none;border-radius:10px;
+  color:var(--ink-3);font-weight:700;font-size:12px;letter-spacing:.8px;text-transform:uppercase;cursor:pointer}
+.report-link .ic svg{width:15px;height:15px}
+.report-link:active{color:var(--red)}
+@media (hover:hover){.report-link:hover{color:var(--red);background:var(--red-50)}}
+.report-who{margin-top:16px}
+.report-who span{text-transform:none;letter-spacing:0;padding:0 8px;text-align:center}
+.report-why{display:block;margin-top:16px}
+.report-why>span{display:block;font-size:15px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+.report-why textarea{min-height:84px;resize:none;padding:12px 14px;line-height:1.4}
+.dialog .error{margin-top:10px;color:var(--red-700,#c22525);font-size:14px;font-weight:700}
+.dialog .error:empty{display:none}
 
 /* ---------- between chats ---------- */
 .gap{flex:1;min-height:0;display:grid;place-items:center;padding:24px;text-align:center;overflow:auto}

@@ -954,6 +954,7 @@ export async function sendCiorcalSummary({ to, summary, pdf, fileName, link }) {
     t.withIssues
       ? `${t.withIssues} ${t.withIssues === 1 ? 'person' : 'people'} had a technical issue: ${[...new Set(summary.issues.filter((issue) => !issue.soft).map((issue) => issue.name))].join(', ')}.`
       : 'Nobody had a technical issue.',
+    ...(summary.reports?.length ? [`${summary.reports.length} ${summary.reports.length === 1 ? 'report was' : 'reports were'} made by students about another student. The details are in the summary.`] : []),
     `${t.surveys} of ${t.joined} have answered the exit survey so far.`,
     canAttach ? 'The full summary is attached: talking time for each person, who was matched with whom in each chat, and every technical issue.'
       : 'The full summary (talking time, matches and technical issues) can be downloaded from the dashboard.',

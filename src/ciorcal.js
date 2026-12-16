@@ -121,11 +121,12 @@ async function liveFor(sessionId, { fresh = false } = {}) {
     if (!live) {
       live = {
         id: sessionId, session, readAt: Date.now(), people: new Map(),
-        streams: new Map(), lastSeen: new Map(), ready: new Set(), rooms: new Map(), notices: new Map(), troubled: new Set(), troubles: new Map(),
+        streams: new Map(), lastSeen: new Map(), ready: new Set(), rooms: new Map(), notices: new Map(), troubled: new Set(), troubles: new Map(), reports: [], met: new Map(),
         plan: emptyPlan(), step: null, timer: null, saveTimer: null,
       };
       lives.set(sessionId, live);
       await readPeople(live);
+      await readReports(live);
       restore(live);
     }
     return live;
@@ -193,6 +194,7 @@ function note(live, kind, personId = null, data = {}) {
    written. Who talked to whom and for how long is read off these. */
 function noteGroups(live) {
   const groups = [...live.plan.groups.values()].map((group) => [...group.members].sort()).filter((members) => members.length).sort();
+  for (const members of groups) for (const id of members) { if (!live.met.has(id)) live.met.set(id, new Set()); for (const other of members) if (other !== id) live.met.get(id).add(other); }
   const sig = `${live.step?.round || 0}|${JSON.stringify(groups)}`;
   if (live.noted === undefined && !groups.length) { live.noted = sig; return; }
   if (sig === live.noted) return;
@@ -308,6 +310,7 @@ function adminView(live) {
       survey: person.survey_at ? person.survey : null,
     })),
     groups: groups.map((group) => group.members.map((id) => live.people.get(id)?.name || '')),
+    reports: live.reports.map((r) => ({ at: r.at, round: r.round, by: live.people.get(r.by)?.name || 'Somebody', about: live.people.get(r.about)?.name || 'Somebody', reason: r.reason })),
   };
 }
 
@@ -456,6 +459,30 @@ export async function askToMove(who) {
   return { ok: true };
 }
 
+/* One person reports another, with a line saying why. Only somebody they have
+   been in a chat with this evening, and a handful at most. The teacher sees it
+   on the dashboard at once and in the summary afterwards; nobody else does. */
+async function readReports(live) {
+  const rows = await query(`SELECT at, round, person_id, data FROM ciorcal_log WHERE session_id=$1 AND kind='report' ORDER BY at`, [live.id]);
+  live.reports = rows.rows.map((row) => ({ at: new Date(row.at).getTime(), round: row.round, by: row.person_id, about: row.data?.about, reason: row.data?.reason || '' }));
+}
+export async function reportPerson(who, body) {
+  const live = await liveFor(who.sessionId);
+  if (!live) fail(404, 'That ciorcal cainte is no longer there.');
+  const about = String(body?.about || '');
+  const reason = text(body?.reason).slice(0, 500);
+  if (!live.people.has(about) || about === who.personId) fail(400, 'Choose who you are reporting.');
+  if (reason.length < 3) fail(400, 'Say in a few words what happened.');
+  const met = (live.met.get(who.personId) || new Set()).has(about) || groupOf(live.plan, who.personId)?.members.includes(about);
+  if (!met) fail(403, 'You can only report somebody you have been in a chat with.');
+  if (live.reports.filter((r) => r.by === who.personId).length >= 6) fail(429, 'You have sent several reports already. Your teacher has them.');
+  live.reports.push({ at: Date.now(), round: live.step?.round || 0, by: who.personId, about, reason });
+  await query('INSERT INTO ciorcal_log(session_id, round, kind, person_id, data) VALUES ($1,$2,$3,$4,$5)',
+    [live.id, live.step?.round || 0, 'report', who.personId, JSON.stringify({ about, reason })]);
+  changed(live.id);
+  return { ok: true };
+}
+
 /* Something the page itself noticed going wrong: a call that was lost, a
    video that would not play. Kept for the summary, a few per person at most. */
 const TROUBLES = new Set(['call_lost', 'call_failed', 'video_failed', 'elsewhere', 'reconnected']);
@@ -537,6 +564,8 @@ function cleanQuestions(input, rounds) {
   return Array.from({ length: rounds }, (_, index) => (Array.isArray(list[index]) ? list[index] : [])
     .map((entry) => ({
       q: String(entry?.q || '').trim().slice(0, 300),
+      // A sub heading shown above this question, where a new part of the list begins.
+      ...(String(entry?.head || '').trim() ? { head: String(entry.head).trim().slice(0, 80) } : {}),
       lines: (Array.isArray(entry?.lines) ? entry.lines : []).map((line) => String(line || '').trim().slice(0, 300)).filter(Boolean).slice(0, 12),
     }))
     .filter((entry) => entry.q)

@@ -6,7 +6,7 @@ import { asyncRoute } from '../middleware.js';
 import { requireAdmin, requireAuth } from '../session.js';
 import {
   addToVideo, adminState, adminStream, answerSurvey, askToMove, copySession, createSession, deleteSession, hello,
-  joinInfo, joinSession, listSessions, openStream, setReady, startVideo, surveyCsv, updateSession, videoFile, videoPass, whoIs, reportTrouble, summaryFile, calendarSessions,
+  joinInfo, joinSession, listSessions, openStream, setReady, startVideo, surveyCsv, updateSession, videoFile, videoPass, whoIs, reportTrouble, summaryFile, calendarSessions, reportPerson,
 } from '../ciorcal.js';
 
 /* Ciorcal cainte: what its two pages ask for. Mounted on /api/ciorcal. */
@@ -87,6 +87,10 @@ room.get('/video', asyncRoute(async (req, res) => {
 
 room.post('/move', asyncRoute(async (req, res) => {
   res.json(await askToMove(req.who));
+}));
+
+room.post('/report', asyncRoute(async (req, res) => {
+  res.json(await reportPerson(req.who, req.body));
 }));
 
 room.post('/trouble', asyncRoute(async (req, res) => {

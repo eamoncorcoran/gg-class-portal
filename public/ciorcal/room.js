@@ -24,6 +24,7 @@ const icon = {
   camoff: svg('<path d="M15 13.5V15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.8M10 6h2a3 3 0 0 1 3 3v1.5l6-3.5v10M4 4l16 16"/>'),
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
+  flag: svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
   swap: svg('<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
@@ -550,7 +551,7 @@ function paintQuestions(round) {
   html('#questions', list.length
     ? list.map((entry, i) => {
       const more = entry.lines?.length;
-      return `
+      return `${entry.head ? `<h3 class="q-head">${esc(entry.head)}</h3>` : ''}
       <div class="q ${more ? '' : 'plain'}">
         <button type="button" data-q="${i}" ${more ? 'aria-expanded="false"' : 'tabindex="-1"'}>
           <span class="num">${i + 1}</span><span class="txt" lang="ga">${esc(entry.q)}</span>${more ? `<span class="chev">${icon.chev}</span>` : ''}
@@ -572,6 +573,7 @@ $('#questions').addEventListener('click', (ev) => {
 
 let lastMembers = null;
 let toastUntil = 0;
+function sayToast(words) { text('#toast', words); toastUntil = Date.now() + 4000; $('#toast').hidden = false; }
 const ARC = 69.12; // the clock ring's length
 
 function paintChat(step) {
@@ -616,6 +618,7 @@ function paintChat(step) {
   $('#toast').hidden = Date.now() > toastUntil || Boolean(note);
 
   $('#move').disabled = !talking || !group;
+  $('#report').hidden = !group || group.members.length < 2;
 }
 
 /** A plain yes or no question. Resolves true or false. */
@@ -655,6 +658,55 @@ $('#move').addEventListener('click', async () => {
   if (!yes) return;
   closeSheet();
   try { await post('move'); } catch (error) { text('#move-error', error.message); openSheet(); }
+});
+
+/* Reporting somebody in the chat: who (when there are two others), and a line saying why.
+   It goes to the teacher only; the person reported is told nothing. */
+function reportBox(others) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'gate';
+    wrap.innerHTML = `
+      <form class="dialog" role="dialog" aria-modal="true" aria-label="Report someone" novalidate>
+        <h2>${others.length === 1 ? `Report ${esc(others[0].name)}?` : 'Report someone'}</h2>
+        <p>This goes to your teacher only. The other person is not told.</p>
+        ${others.length > 1 ? `<div class="choice-row report-who">${others.map((o, i) => `<label><input type="radio" name="about" value="${esc(o.id)}"${i ? '' : ' checked'}><span>${esc(o.name)}</span></label>`).join('')}</div>` : ''}
+        <label class="report-why"><span>What happened?</span>
+          <textarea class="input" id="report-reason" rows="3" maxlength="500" placeholder="A few words is enough"></textarea></label>
+        <p class="error" id="report-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="btn" type="button" data-no>Cancel</button>
+          <button class="btn danger" type="submit">Send report</button>
+        </div>
+      </form>`;
+    document.body.append(wrap);
+    const box = wrap.querySelector('#report-reason');
+    box.focus({ preventScroll: true });
+    box.addEventListener('input', () => { wrap.querySelector('#report-error').textContent = ''; });
+    const onKey = (ev) => { if (ev.key === 'Escape') done(null); };
+    function done(value) { wrap.remove(); removeEventListener('keydown', onKey); resolve(value); }
+    addEventListener('keydown', onKey);
+    wrap.addEventListener('click', (ev) => { if (ev.target === wrap || ev.target.closest('[data-no]')) done(null); });
+    wrap.querySelector('form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const reason = box.value.trim();
+      const about = others.length === 1 ? others[0].id : wrap.querySelector('input[name="about"]:checked')?.value;
+      const error = wrap.querySelector('#report-error');
+      if (reason.length < 3) { error.textContent = 'Say in a few words what happened.'; box.focus(); return; }
+      const send = wrap.querySelector('[type="submit"]');
+      send.disabled = true;
+      try { await post('report', { about, reason }); done(true); } catch (err) { error.textContent = err.message; send.disabled = false; }
+    });
+  });
+}
+
+$('#report').addEventListener('click', async () => {
+  const others = (state?.group?.members || []).filter((m) => !m.me);
+  if (!others.length) return;
+  const sent = await reportBox(others);
+  if (!sent) return;
+  closeSheet();
+  sayToast('Report sent to your teacher');
 });
 
 /* ---- between chats ------------------------------------------------------ */

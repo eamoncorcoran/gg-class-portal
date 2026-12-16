@@ -109,6 +109,8 @@ export function summarise(session, people, log) {
     else if (row.kind === 'video_failed') add(row, 'The video would not play on their device');
     else if (row.kind === 'elsewhere') add(row, 'Had the page open in two places at once');
   });
+  const reports = rows.filter((row) => row.kind === 'report').map((row) => ({ at: new Date(row.at).getTime(), round: row.round, by: nameOf(row.person_id), about: nameOf(row.data?.about), reason: String(row.data?.reason || '') }));
+
   /* Several of the same line for the same person say it once, with a count. */
   const merged = [];
   for (const issue of issues) {
@@ -165,6 +167,7 @@ export function summarise(session, people, log) {
     rounds,
     persons,
     issues: merged,
+    reports,
   };
 }
 
@@ -309,6 +312,15 @@ export function summaryPdf(summary) {
     if (movers.length) {
       doc.moveDown(0.8);
       para(`Asked to be moved to a new group: ${movers.map((person) => `${person.name}${person.askedToMove > 1 ? ` (${person.askedToMove} times)` : ''}`).join(', ')}.`);
+    }
+
+    /* ---- reports of one person by another ---- */
+    if (summary.reports.length) {
+      heading(`Reports (${summary.reports.length})`);
+      table(
+        [{ label: 'Reported', share: 0.2 }, { label: 'By', share: 0.2 }, { label: 'When', share: 0.14 }, { label: 'Why', share: 0.46 }],
+        summary.reports.map((r) => [r.about, r.by, `${clockTime(r.at)}${r.round ? `\nchat ${r.round}` : ''}`, r.reason]),
+      );
     }
 
     /* ---- the survey ---- */

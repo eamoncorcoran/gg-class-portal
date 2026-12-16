@@ -251,7 +251,8 @@ $('#file').addEventListener('change', async () => {
 
 function readQuestions() {
   const list = [...document.querySelectorAll('#q-list .cc-qedit')].map((box) => ({
-    q: box.querySelector('input').value.trim(),
+    q: box.querySelector('input[data-f="q"]').value.trim(),
+    head: box.querySelector('input[data-f="head"]').value.trim(),
     lines: box.querySelector('textarea').value.split('\n').map((line) => line.trim()).filter(Boolean),
   }));
   if ($('#q-list').dataset.tab !== undefined) draft.questions[Number($('#q-list').dataset.tab)] = list;
@@ -266,7 +267,8 @@ function paintQuestions() {
   $('#q-list').dataset.tab = String(draft.tab);
   $('#q-list').innerHTML = list.length ? list.map((entry) => `
     <div class="cc-qedit">
-      <input class="input" maxlength="300" placeholder="The question, e.g. Cad a rinne tú ag an deireadh seachtaine?" value="${esc(entry.q)}">
+      <input class="input cc-head" data-f="head" maxlength="80" placeholder="Sub heading above this question (optional), e.g. Na bunrudaí" value="${esc(entry.head || '')}">
+      <input class="input" data-f="q" maxlength="300" placeholder="The question, e.g. Cad a rinne tú ag an deireadh seachtaine?" value="${esc(entry.q)}">
       <button class="btn small" type="button" data-q="remove" style="height:48px">Remove</button>
       <textarea class="input" rows="3" placeholder="Helper sentences, one per line. e.g. Chuaigh mé go dtí... (I went to...)">${esc((entry.lines || []).join('\n'))}</textarea>
     </div>`).join('') : '<p class="empty">No questions for this chat yet.</p>';
@@ -354,6 +356,12 @@ function paintLive() {
   $('#st-here').textContent = live.people.filter((p) => p.online).length;
   $('#st-ready').textContent = live.people.filter((p) => p.online && p.ready).length;
   $('#st-joined').textContent = live.people.length;
+
+  const reports = live.reports || [];
+  $('#live-reports-card').hidden = !reports.length;
+  $('#live-reports').innerHTML = reports.length ? `
+    <tr><th>Reported</th><th>By</th><th>When</th><th>Why</th></tr>
+    ${reports.map((r) => `<tr><td><b>${esc(r.about)}</b></td><td>${esc(r.by)}</td><td>${esc(new Date(r.at).toLocaleTimeString('en-IE', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Dublin' }))}${r.round ? `, chat ${r.round}` : ''}</td><td>${esc(r.reason)}</td></tr>`).join('')}` : '';
 
   $('#live-groups-card').hidden = !live.groups.length;
   $('#live-groups').innerHTML = live.groups.map((names, i) => `
