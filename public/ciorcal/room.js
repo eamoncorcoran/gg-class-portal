@@ -771,7 +771,7 @@ function paintRail(step) {
   });
   rail.hidden = step.phase === 'survey' || step.phase === 'lobby' || !parts.length;
 
-  const label = { intro: 'Opening video', outro: 'Closing video', gap: `Chat ${step.round} of ${session.rounds}` }[step.phase] || '';
+  const label = { gap: `Chat ${step.round} of ${session.rounds}` }[step.phase] || '';
   $('#now').hidden = !label;
   text('#now', label);
 }
